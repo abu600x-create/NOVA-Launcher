@@ -127,7 +127,7 @@ internal sealed class BetaGateForm : Form
         eyebrow.Location = new Point(4, 68);
         eyebrow.AutoSize = true;
 
-        var title = MakeLabel("Твой игровой\nпространство.\nТвоя NOVA.", 32, FontStyle.Bold, Color.FromArgb(246, 247, 255));
+        var title = MakeLabel("Твоё игровое\nпространство.\nТвоя NOVA.", 32, FontStyle.Bold, Color.FromArgb(246, 247, 255));
         title.Location = new Point(0, 108);
         title.Size = new Size(420, 150);
 
