@@ -1,37 +1,34 @@
 # NOVA Launcher
 
-Early Windows Forms prototype of a Roblox launcher, built with C# and .NET 10.
+NOVA Launcher — самостоятельный Windows-проект на C# / .NET 10 WinForms. Интерфейс, логика и графические компоненты принадлежат этому проекту; сторонние файлы, ресурсы и исходный код Voidstrap не используются.
 
-## Current prototype
+## Beta access
 
-- Dark NOVA desktop UI with Home, Appearance, and Optimization pages.
-- Launcher font selection and launcher cursor selection.
-- Roblox launch via the `roblox://` protocol, with website fallback.
-- FPS preference note that points users to Roblox's own Maximum Frame Rate setting.
-- Optional cleanup of Roblox log files older than 14 days.
-- Local JSON settings stored under `%AppData%\NovaRobloxLauncher\settings.json`.
-
-The prototype does not patch Roblox, inject DLLs, modify game memory, or bypass Roblox protections. The current FPS selector is a reminder/preference only; it does not unlock or force an FPS limit. Launcher font/cursor settings affect NOVA itself, not the Roblox game window.
-
-## Build on Windows
-
-Install the .NET 10 SDK, then double-click `BuildNOVA.bat`.
-
-The script invokes one `dotnet publish` command. There is no separate `dotnet restore` step. On a clean project, the .NET SDK may perform its normal implicit dependency/framework restore as part of `dotnet publish`.
-
-Output:
+При каждом запуске сначала появляется собственный экран входа NOVA. Для открытия лаунчера введите beta-ключ:
 
 ```text
-publish\NOVA Launcher.exe
+BETA
 ```
 
-## Build with GitHub Actions
+Экран входа скрывает вводимый ключ, позволяет временно показать его и выводит понятное сообщение при неверном значении. Проверка выполняется локально внутри приложения. Это лёгкий beta-gate, а не защищённая серверная авторизация: не используйте его как систему лицензирования или защиты секретных данных.
 
-The workflow at `.github/workflows/build-windows.yml` builds a self-contained, single-file Windows x64 executable on pushes to `main` and on manual workflow dispatch. The executable is uploaded as the `NOVA-Launcher-win-x64` workflow artifact.
+## Текущие функции
 
-## Project files
+- запуск Roblox через штатный `roblox://` URI;
+- выбор шрифта и курсора только для окна NOVA;
+- сохранение настроек пользователя в `%AppData%\NovaRobloxLauncher\settings.json`;
+- памятка по выбору лимита FPS в меню Roblox;
+- очистка только файлов логов Roblox старше 14 дней;
+- собственный визуальный экран beta-доступа и собственные WinForms-компоненты.
 
-- `Program.cs` — application source.
-- `NovaRobloxLauncher.csproj` — .NET project configuration.
-- `BuildNOVA.bat` — local Windows build helper.
-- `.github/workflows/build-windows.yml` — automated Windows build.
+NOVA не внедряет DLL, не меняет память процесса, не патчит клиент Roblox и не обходит защиту. Пункт FPS — только ориентир для штатного меню игры, не FPS unlocker.
+
+## Сборка
+
+На Windows с .NET 10 SDK запустите:
+
+```bat
+BuildNOVA.bat
+```
+
+Или используйте GitHub Actions: **Actions → Build NOVA Launcher (Windows)**. Артефакт сборки — `NOVA-Launcher-win-x64`.
