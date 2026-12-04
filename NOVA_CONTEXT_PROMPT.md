@@ -128,10 +128,11 @@ Workflow: Build NOVA Launcher (Windows).
   - CS1628: out-параметр status захватывался в lambda в BuildSidebar.
   - WFO1000: свойства Radius, ColorA, ColorB, ReducedEffects компонента GradientPanel не задавали designer serialization behavior.
 - Исправления отправлены новым коммитом 918c993d0598b104ab96ff31f1df78e8f4daf791.
-- Run 3 создан в ответ на новый push, ID 47335379354, commit 918c993d0598b104ab96ff31f1df78e8f4daf791, URL https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47335379354. На последней проверке run 3 был in_progress; обязательно получить актуальный статус.
-- EXE artifact пока не подтверждён и не скачан.
+- Run 3, ID 47335379354, commit 918c993d0598b104ab96ff31f1df78e8f4daf791, завершился SUCCESS. Его artifact ID 15842030367 был скачан и проверен.
+- Run 4, ID 47335551801, commit 5b04898c7035feb99593ca03432f01b6ba5d8ff1 (включает NOVA_CONTEXT_PROMPT.md), завершился SUCCESS. Artifact ID 15840768096, name NOVA-Launcher-win-x64, размер ZIP 51,667,921 bytes, GitHub digest sha256:252e36924c201a9a65588a09de11ea98effe1b3756d0b59a37a32e29ad9063dd.
+- Свежий artifact run 4 скачан и распакован. Внутри NOVA Launcher.exe, PE32+ Windows GUI x86-64, размер 51,667,768 bytes, SHA-256 95bae8fffed63bcf6e57940ff34ad840bbd3314a06832cb9b8faab2889d01d20.
 
-После добавления/обновления NOVA_CONTEXT_PROMPT.md в repo будет ещё один Actions run.
+Таким образом, сборка подтверждена успешно и EXE реально скачан и проверен.
 
 ## 6. ЧТО ИСПРАВЛЕНО В PROGRAM.CS ПОСЛЕ ПЕРВОЙ СБОРКИ
 
@@ -207,12 +208,9 @@ Workflow на windows-latest:
 
 ## 11. ЧТО СЛЕДУЕТ СДЕЛАТЬ ПРЯМО СЕЙЧАС
 
-1. Проверить run 3 (47335379354) через workflow tools или GET /repos/abu600x-create/NOVA-Launcher/actions/runs.
-2. Если run 3 failed — запросить workflow jobs, steps, logs. Исправить ошибки в проекте, обновить GitHub commit и дождаться следующего run.
-3. Если run 3 success — получить artifact NOVA-Launcher-win-x64, скачать его и проверить наличие NOVA Launcher.exe внутри ZIP.
-4. Добавить этот большой контекстный файл в repo по пути NOVA_CONTEXT_PROMPT.md (он формируется с фактическим содержимым исходников).
-5. Пересобрать полный локальный NOVA-Launcher-Complete.zip, включив .github и NOVA_CONTEXT_PROMPT.md.
-6. Дать пользователю GitHub repo link, ZIP link, context file link, статус Actions и EXE link только если EXE реально существует.
+1. Проверить наличие свежего run после следующего изменения контекста, если такой push будет сделан.
+2. Поддерживать локальный NOVA_CONTEXT_PROMPT.md и ZIP в актуальном состоянии после каждого ответа.
+3. Следующую разработку вести от текущего рабочего состояния; Windows EXE уже собран через GitHub Actions и подтверждён.
 
 ## 12. ПРАВИЛО КАЖДОГО СЛЕДУЮЩЕГО ОТВЕТА
 
