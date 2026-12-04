@@ -57,6 +57,19 @@ jobs:
             throw 'Launcher source must not call roblox://. It must start RobloxPlayerBeta.exe directly.'
           }
 
+      - name: Run official installer security self-tests
+        shell: pwsh
+        run: |
+          dotnet run --project ./NovaRobloxLauncher.csproj --configuration Release --no-launch-profile -- --installer-self-test
+          if ($LASTEXITCODE -ne 0) {
+            $report = Join-Path $env:TEMP 'NOVA-Roblox-Installer-Test.txt'
+            if (Test-Path $report) { Get-Content $report }
+            exit $LASTEXITCODE
+          }
+          $report = Join-Path $env:TEMP 'NOVA-Roblox-Installer-Test.txt'
+          if (!(Test-Path $report)) { throw 'Installer self-test did not produce its report.' }
+          Get-Content $report
+
       - name: Publish single-file Windows executable
         shell: pwsh
         run: >-

@@ -14,8 +14,8 @@ internal sealed partial class MainForm
     private void ShowAppearance()
     {
         SetActiveNavigation(_appearanceNav);
-        var (page, grid) = CreatePage(3, 72, 252, 112);
-        AddPageControl(grid, BuildPageHeading("Внешний вид", "Настройки применяются к интерфейсу NOVA, а не к окну игрового клиента."), 0, 12);
+        var (page, grid) = CreatePage(4, 72, 236, 112, 78);
+        AddPageControl(grid, BuildPageHeading("Внешний вид", "Настрой интерфейс NOVA: типографику, курсор и визуальный стиль."), 0, 12);
 
         var card = new NovaCard
         {
@@ -31,13 +31,14 @@ internal sealed partial class MainForm
             Dock = DockStyle.Fill,
             BackColor = Color.Transparent,
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 4,
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         settings.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 1));
         settings.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
 
         var heading = MakeLabel("ПЕРСОНАЛИЗАЦИЯ", 8, FontStyle.Bold, MutedTextColor);
@@ -63,12 +64,14 @@ internal sealed partial class MainForm
         };
 
         settings.Controls.Add(heading, 0, 0);
-        settings.Controls.Add(BuildSettingRow("Шрифт интерфейса", "Меняет надписи внутри NOVA.", fontCombo), 0, 1);
-        settings.Controls.Add(BuildSettingRow("Курсор", "Меняет курсор только при наведении на NOVA.", cursorCombo), 0, 2);
+        settings.Controls.Add(BuildSettingRow("Шрифт NOVA", "Изменяет текст и элементы лаунчера.", fontCombo), 0, 1);
+        settings.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = BorderColor, Margin = new Padding(0, 2, 0, 2) }, 0, 2);
+        settings.Controls.Add(BuildSettingRow("Курсор NOVA", "Меняет указатель внутри окна лаунчера.", cursorCombo), 0, 3);
         card.Controls.Add(settings);
 
         AddPageControl(grid, card, 1, 12);
         AddPageControl(grid, BuildPreviewCard(), 2, 12);
+        AddPageControl(grid, BuildNoticeCard("Важно: эти параметры меняют только NOVA. Roblox Player рисует собственные шрифты и игровой курсор; у внешнего лаунчера нет поддерживаемого способа заменить их без вмешательства в клиент. NOVA не будет патчить файлы или внедрять код в игру."), 3, 12);
         ShowPage(page);
         ApplyAppearance();
     }
@@ -138,10 +141,25 @@ internal sealed partial class MainForm
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var caption = MakeLabel("ПРЕДПРОСМОТР", 7.5f, FontStyle.Bold, MutedTextColor);
         caption.Dock = DockStyle.Fill;
-        var sample = MakeLabel("NOVA  •  твои настройки, твой стиль.", 14, FontStyle.Bold, MainTextColor);
+        var sampleRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            BackColor = Color.Transparent, Margin = Padding.Empty, Padding = Padding.Empty
+        };
+        sampleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64));
+        sampleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        sampleRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var mark = new PictureBox
+        {
+            Image = AppAssets.BrandMark, SizeMode = PictureBoxSizeMode.Zoom,
+            Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0, 0, 12, 0)
+        };
+        var sample = MakeLabel("NOVA  •  твой интерфейс, твой стиль.", 14, FontStyle.Bold, MainTextColor);
         sample.Dock = DockStyle.Fill;
+        sampleRow.Controls.Add(mark, 0, 0);
+        sampleRow.Controls.Add(sample, 1, 0);
         layout.Controls.Add(caption, 0, 0);
-        layout.Controls.Add(sample, 0, 1);
+        layout.Controls.Add(sampleRow, 0, 1);
         card.Controls.Add(layout);
         return card;
     }
@@ -283,7 +301,7 @@ internal sealed partial class MainForm
             ReducedEffects = _settings.ReduceLauncherEffects
         };
         var identityStack = CreateVerticalStack(30, 54, -1);
-        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.2.1", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
+        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.3.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Создано самостоятельно.", 22, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;
@@ -376,6 +394,7 @@ internal sealed partial class MainForm
             _installStatus.Parent?.Controls.Remove(_installStatus);
             _installDetails.Parent?.Controls.Remove(_installDetails);
             _launchFeedback.Parent?.Controls.Remove(_launchFeedback);
+            _installProgress.Parent?.Controls.Remove(_installProgress);
 
             _pageHost.Controls.Remove(oldPage);
             oldPage.Dispose();

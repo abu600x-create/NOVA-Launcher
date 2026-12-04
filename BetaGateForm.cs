@@ -32,6 +32,7 @@ internal sealed partial class BetaGateForm : Form
     public BetaGateForm()
     {
         Text = "NOVA / Beta Access";
+        Icon = AppAssets.GetWindowIcon();
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1000, 640);
@@ -79,7 +80,14 @@ internal sealed partial class BetaGateForm : Form
         };
         header.MouseDown += DragWindow;
 
-        var mark = new NovaMark { Location = new Point(42, 18), Size = new Size(36, 36) };
+        var mark = new PictureBox
+        {
+            Location = new Point(38, 13),
+            Size = new Size(48, 48),
+            Image = AppAssets.BrandMark,
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.Transparent
+        };
         var wordmark = MakeLabel("NOVA", 13, FontStyle.Bold, Color.FromArgb(245, 247, 255));
         wordmark.Location = new Point(89, 15);
         wordmark.AutoSize = true;

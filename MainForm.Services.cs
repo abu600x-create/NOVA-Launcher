@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace NovaRobloxLauncher;
@@ -16,33 +16,30 @@ internal sealed partial class MainForm
         string? executable = FindRobloxExecutable();
         if (executable is null)
         {
-            _installStatus.Text = "Клиент не найден";
+            _installStatus.Text = "Roblox Player не установлен";
             _installStatus.ForeColor = WarningColor;
-            _installDetails.Text = "Установленный RobloxPlayerBeta.exe не обнаружен в папке LocalAppData\\Roblox\\Versions.";
+            _installDetails.Text = "Нажми «УСТАНОВИТЬ ROBLOX» — NOVA скачает официальный установщик с сайта Roblox.";
+            if (!_isInstalling && !_launchPending) _launchButton.Text = "УСТАНОВИТЬ ROBLOX";
             return;
         }
 
-        _installStatus.Text = "Клиент обнаружен";
+        _installStatus.Text = "Roblox Player установлен";
         _installStatus.ForeColor = SuccessColor;
         try
         {
             var info = FileVersionInfo.GetVersionInfo(executable);
             string version = string.IsNullOrWhiteSpace(info.FileVersion) ? "версия не указана" : info.FileVersion;
-            _installDetails.Text = $"Версия {version}\n{Path.GetFileName(Path.GetDirectoryName(executable))}";
+            _installDetails.Text = $"Версия {version}  ·  {Path.GetFileName(Path.GetDirectoryName(executable))}";
         }
-        catch
-        {
-            _installDetails.Text = "RobloxPlayerBeta.exe найден. Сведения о версии недоступны.";
-        }
+        catch { _installDetails.Text = "RobloxPlayerBeta.exe найден. Сведения о версии недоступны."; }
+        if (!_isInstalling && !_launchPending) _launchButton.Text = "ЗАПУСТИТЬ ROBLOX";
     }
 
     private static string? FindRobloxExecutable() => RobloxClientLauncher.FindInstalledExecutable();
 
     private void LaunchRoblox()
     {
-        if (_launchPending)
-            return;
-
+        if (_isInstalling || _launchPending) return;
         if (IsRobloxRunning())
         {
             _launchFeedback.ForeColor = SuccessColor;
@@ -54,26 +51,142 @@ internal sealed partial class MainForm
         string? executable = FindRobloxExecutable();
         if (executable is null)
         {
-            _launchFeedback.ForeColor = WarningColor;
-            _launchFeedback.Text = "Официальный Roblox Player не найден. Установи Roblox и нажми «ПРОВЕРИТЬ».";
-            _statusLabel.Text = "●  CLIENT NOT FOUND";
-            MessageBox.Show(
-                "NOVA не нашла официальный RobloxPlayerBeta.exe.\n\nУстанови Roblox с официальной страницы, затем вернись в NOVA и нажми «ПРОВЕРИТЬ».\n\nNOVA не будет передавать запуск сторонним программам через системные обработчики ссылок.",
-                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            _ = InstallRobloxAsync();
             return;
         }
+        StartRobloxPlayer(executable);
+    }
 
+    private async Task InstallRobloxAsync()
+    {
+        if (_isInstalling) return;
+        _isInstalling = true;
+        _installCancellation?.Dispose();
+        _installCancellation = new CancellationTokenSource();
+        CancellationToken token = _installCancellation.Token;
+        _launchButton.Enabled = false;
+        _launchButton.Text = "ПОДГОТОВКА...";
+        _installProgress.Visible = true;
+        _installProgress.Style = ProgressBarStyle.Continuous;
+        _installProgress.Value = 0;
+        _launchFeedback.ForeColor = Color.FromArgb(224, 231, 252);
+        _launchFeedback.Text = "Подключаюсь к официальному серверу Roblox...";
+        _statusLabel.Text = "●  DOWNLOADING PLAYER";
+
+        try
+        {
+            var progress = new Progress<InstallerDownloadProgress>(value =>
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                if (value.TotalBytes is > 0)
+                {
+                    _installProgress.Style = ProgressBarStyle.Continuous;
+                    _installProgress.Value = Math.Clamp(value.Percentage, 0, 100);
+                    _launchFeedback.Text = $"Скачиваю официальный установщик Roblox... {value.Percentage}%  ({FormatBytes(value.BytesReceived)} / {FormatBytes(value.TotalBytes.Value)})";
+                }
+                else
+                {
+                    _installProgress.Style = ProgressBarStyle.Marquee;
+                    _launchFeedback.Text = $"Скачиваю официальный установщик Roblox... {FormatBytes(value.BytesReceived)}";
+                }
+            });
+
+            string installerPath = await RobloxInstallerService.DownloadOfficialInstallerAsync(progress, token);
+            token.ThrowIfCancellationRequested();
+
+            _installProgress.Style = ProgressBarStyle.Marquee;
+            _launchFeedback.ForeColor = SuccessColor;
+            _launchFeedback.Text = "Подпись Roblox Corporation проверена. Запускаю установщик...";
+            _statusLabel.Text = "●  INSTALLER VERIFIED";
+
+            using Process installerProcess = Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(installerPath) ?? RobloxInstallerService.GetDownloadDirectory()
+            }) ?? throw new InvalidOperationException("Windows не смогла открыть установщик Roblox.");
+
+            _launchFeedback.ForeColor = Color.FromArgb(224, 231, 252);
+            _launchFeedback.Text = "Открылся официальный установщик Roblox. Заверши установку — NOVA обнаружит Player автоматически.";
+            _statusLabel.Text = "●  INSTALLING PLAYER";
+
+            DateTime deadline = DateTime.UtcNow.AddMinutes(6);
+            string? installedExecutable = null;
+            while (DateTime.UtcNow < deadline)
+            {
+                token.ThrowIfCancellationRequested();
+                await Task.Delay(1800, token);
+                installedExecutable = FindRobloxExecutable();
+                if (installedExecutable is not null)
+                {
+                    await Task.Delay(1800, token);
+                    installedExecutable = FindRobloxExecutable();
+                    if (installedExecutable is not null) break;
+                }
+            }
+
+            if (installedExecutable is null)
+            {
+                _launchFeedback.ForeColor = WarningColor;
+                _launchFeedback.Text = "Установщик открыт. Заверши установку и нажми «ПРОВЕРИТЬ» ещё раз.";
+                _statusLabel.Text = "●  INSTALLATION PENDING";
+                return;
+            }
+
+            RefreshInstallationStatus();
+            _launchFeedback.ForeColor = SuccessColor;
+            _launchFeedback.Text = "Roblox Player установлен. Запускаю его напрямую через NOVA...";
+            StartRobloxPlayer(installedExecutable);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                _launchFeedback.ForeColor = WarningColor;
+                _launchFeedback.Text = "Установка отменена.";
+                _statusLabel.Text = "●  INSTALL CANCELLED";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                _launchFeedback.ForeColor = Color.FromArgb(255, 143, 159);
+                _launchFeedback.Text = "Не удалось скачать или проверить установщик Roblox.";
+                _statusLabel.Text = "●  INSTALL ERROR";
+                MessageBox.Show(
+                    "NOVA остановила установку, потому что не смогла безопасно проверить официальный установщик Roblox.\n\n" + ex.Message,
+                    "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        finally
+        {
+            _isInstalling = false;
+            _installCancellation?.Dispose();
+            _installCancellation = null;
+            if (!IsDisposed && !Disposing)
+            {
+                _installProgress.Visible = false;
+                _installProgress.Style = ProgressBarStyle.Continuous;
+                if (!_launchPending) _launchButton.Enabled = true;
+                RefreshInstallationStatus();
+            }
+        }
+    }
+
+    private void StartRobloxPlayer(string executable)
+    {
         try
         {
             using Process process = Process.Start(RobloxClientLauncher.CreateStartInfo(executable))
                 ?? throw new InvalidOperationException("Windows не вернула процесс Roblox Player.");
-
             _launchPending = true;
             _launchDeadlineUtc = DateTime.UtcNow.AddSeconds(35);
             _launchFeedback.ForeColor = Color.FromArgb(221, 229, 250);
-            _launchFeedback.Text = "NOVA напрямую запускает официальный Roblox Player. Проверяем процесс...";
+            _launchFeedback.Text = "NOVA напрямую запускает официальный Roblox Player. Проверяю процесс...";
             _statusLabel.Text = "●  STARTING ROBLOX";
             _launchButton.Enabled = false;
+            _launchButton.Text = "ЗАПУСК...";
             _launchTimer.Start();
         }
         catch (Exception ex)
@@ -81,6 +194,7 @@ internal sealed partial class MainForm
             _launchFeedback.ForeColor = Color.FromArgb(255, 150, 164);
             _launchFeedback.Text = "Не удалось напрямую запустить RobloxPlayerBeta.exe.";
             _statusLabel.Text = "●  LAUNCH ERROR";
+            _launchButton.Enabled = true;
             MessageBox.Show(
                 $"NOVA не смогла запустить официальный Roblox Player напрямую.\n\nФайл: {executable}\n\n{ex.Message}",
                 "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -97,6 +211,7 @@ internal sealed partial class MainForm
             _launchFeedback.ForeColor = SuccessColor;
             _launchFeedback.Text = "Процесс Roblox обнаружен. Приятной игры!";
             _statusLabel.Text = "●  ROBLOX RUNNING";
+            _launchButton.Text = "ЗАПУСТИТЬ ЕЩЁ РАЗ";
             return;
         }
 
@@ -106,8 +221,9 @@ internal sealed partial class MainForm
             _launchPending = false;
             _launchButton.Enabled = true;
             _launchFeedback.ForeColor = WarningColor;
-            _launchFeedback.Text = "Процесс не обнаружен. Проверь установку Roblox или открой сайт.";
+            _launchFeedback.Text = "Roblox не ответил за отведённое время. Проверь установку и попробуй снова.";
             _statusLabel.Text = "●  READY";
+            _launchButton.Text = "ЗАПУСТИТЬ ROBLOX";
         }
     }
 
@@ -118,26 +234,17 @@ internal sealed partial class MainForm
             Process[] processes = Process.GetProcessesByName("RobloxPlayerBeta");
             foreach (Process process in processes)
             {
-                using (process)
-                {
-                    if (!process.HasExited)
-                        return true;
-                }
+                using (process) { if (!process.HasExited) return true; }
             }
         }
-        catch
-        {
-            // Process visibility may be restricted; the launch status remains unconfirmed.
-        }
+        catch { /* Process visibility may be restricted; launch status remains unconfirmed. */ }
         return false;
     }
 
     private void CleanOldRobloxLogs(bool showResult)
     {
         string logsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Roblox", "logs");
-
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs");
         if (!Directory.Exists(logsPath))
         {
             if (showResult)
@@ -154,18 +261,10 @@ internal sealed partial class MainForm
             {
                 try
                 {
-                    if (File.GetLastWriteTimeUtc(file) < limit)
-                    {
-                        File.Delete(file);
-                        deleted++;
-                    }
+                    if (File.GetLastWriteTimeUtc(file) < limit) { File.Delete(file); deleted++; }
                 }
-                catch
-                {
-                    // A locked log is skipped; the cleanup continues.
-                }
+                catch { /* A locked log is skipped; the cleanup continues. */ }
             }
-
             if (showResult)
                 MessageBox.Show($"Готово. Удалено старых .log-файлов: {deleted}.", "NOVA Launcher",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -180,10 +279,7 @@ internal sealed partial class MainForm
 
     private void OpenRobloxInstallPage()
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo("https://www.roblox.com/download") { UseShellExecute = true });
-        }
+        try { Process.Start(new ProcessStartInfo("https://www.roblox.com/download") { UseShellExecute = true }); }
         catch (Exception ex)
         {
             MessageBox.Show($"Не удалось открыть страницу установки Roblox.\n{ex.Message}", "NOVA Launcher",
@@ -195,7 +291,6 @@ internal sealed partial class MainForm
     {
         string family = FontFamilyExists(_settings.FontFamily) ? _settings.FontFamily : "Segoe UI";
         ApplyFontToTree(this, family);
-
         Cursor cursor = _settings.CursorStyle switch
         {
             "Рука" => Cursors.Hand,
@@ -212,10 +307,7 @@ internal sealed partial class MainForm
             using var font = new Font(family, 10);
             return string.Equals(font.Name, family, StringComparison.OrdinalIgnoreCase);
         }
-        catch
-        {
-            return false;
-        }
+        catch { return false; }
     }
 
     private static void ApplyFontToTree(Control root, string family)
@@ -227,10 +319,7 @@ internal sealed partial class MainForm
                 if (!string.Equals(child.Font.Name, family, StringComparison.OrdinalIgnoreCase))
                     child.Font = new Font(family, child.Font.Size, child.Font.Style, GraphicsUnit.Point);
             }
-            catch
-            {
-                // A missing font or unsupported control falls back to its current font.
-            }
+            catch { /* Missing fonts fall back to each control's current font. */ }
             ApplyFontToTree(child, family);
         }
     }
@@ -238,8 +327,7 @@ internal sealed partial class MainForm
     private static void ApplyCursorToTree(Control root, Cursor cursor)
     {
         root.Cursor = cursor;
-        foreach (Control child in root.Controls)
-            ApplyCursorToTree(child, cursor);
+        foreach (Control child in root.Controls) ApplyCursorToTree(child, cursor);
     }
 
     private static void UpdateGradientPanels(Control root, bool reduced)
@@ -249,56 +337,33 @@ internal sealed partial class MainForm
             gradient.ReducedEffects = reduced;
             gradient.Invalidate();
         }
-        foreach (Control child in root.Controls)
-            UpdateGradientPanels(child, reduced);
+        foreach (Control child in root.Controls) UpdateGradientPanels(child, reduced);
     }
 
-    private static Label MakeLabel(string text, float size, FontStyle style, Color color)
+    private static string FormatBytes(long bytes)
     {
-        return new Label
-        {
-            Text = text,
-            AutoSize = false,
-            ForeColor = color,
-            BackColor = Color.Transparent,
-            Font = new Font("Segoe UI", size, style),
-            UseMnemonic = false,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Margin = Padding.Empty
-        };
+        string[] units = { "B", "KB", "MB", "GB" };
+        double value = bytes;
+        int unit = 0;
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return $"{value:0.0} {units[unit]}";
     }
 
-    private static Panel MakePill(string text, Color fill, Color foreground)
+    private static Label MakeLabel(string text, float size, FontStyle style, Color color) => new()
     {
-        var pill = new NovaCard
-        {
-            Dock = DockStyle.Fill,
-            Margin = new Padding(4, 0, 4, 0),
-            Padding = new Padding(8, 2, 8, 2),
-            FillColor = fill,
-            BorderColor = fill,
-            Radius = 10
-        };
-        var label = MakeLabel(text, 7, FontStyle.Bold, foreground);
-        label.Dock = DockStyle.Fill;
-        label.TextAlign = ContentAlignment.MiddleCenter;
-        pill.Controls.Add(label);
-        return pill;
-    }
+        Text = text, AutoSize = false, ForeColor = color, BackColor = Color.Transparent,
+        Font = new Font("Segoe UI", size, style), UseMnemonic = false,
+        TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty
+    };
 
     private static ComboBox MakeCombo(string[] values)
     {
         var combo = new ComboBox
         {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = SurfaceRaisedColor,
-            ForeColor = MainTextColor,
-            Font = new Font("Segoe UI", 9),
-            IntegralHeight = false,
-            Height = 36,
-            Cursor = Cursors.Hand,
-            Margin = Padding.Empty
+            DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceRaisedColor, ForeColor = MainTextColor,
+            Font = new Font("Segoe UI", 9), IntegralHeight = false, Height = 36,
+            Cursor = Cursors.Hand, Margin = Padding.Empty
         };
         combo.Items.AddRange(values);
         return combo;
@@ -308,15 +373,10 @@ internal sealed partial class MainForm
     {
         var button = new Button
         {
-            Text = text,
-            Size = new Size(width, height),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Color.FromArgb(244, 243, 255),
-            ForeColor = Color.FromArgb(55, 48, 105),
-            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-            Margin = Padding.Empty
+            Text = text, Size = new Size(width, height), FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(243, 241, 255), ForeColor = Color.FromArgb(48, 41, 98),
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false, Margin = Padding.Empty
         };
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = Color.White;
@@ -328,15 +388,10 @@ internal sealed partial class MainForm
     {
         var button = new Button
         {
-            Text = text,
-            Size = new Size(width, height),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = SurfaceRaisedColor,
-            ForeColor = MainTextColor,
-            Font = new Font("Segoe UI", 8, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-            Margin = Padding.Empty
+            Text = text, Size = new Size(width, height), FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceRaisedColor, ForeColor = MainTextColor,
+            Font = new Font("Segoe UI", 8, FontStyle.Bold), Cursor = Cursors.Hand,
+            UseVisualStyleBackColor = false, Margin = Padding.Empty
         };
         button.FlatAppearance.BorderColor = BorderColor;
         button.FlatAppearance.BorderSize = 1;
@@ -348,39 +403,32 @@ internal sealed partial class MainForm
     {
         var button = new Button
         {
-            Text = text,
-            Size = new Size(width, 32),
-            FlatStyle = FlatStyle.Flat,
-            TextAlign = ContentAlignment.MiddleLeft,
-            BackColor = Color.Transparent,
-            ForeColor = Color.FromArgb(183, 166, 255),
-            Font = new Font("Segoe UI", fontSize, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            UseVisualStyleBackColor = false,
-            Padding = new Padding(0),
-            Margin = Padding.Empty
+            Text = text, Size = new Size(width, 32), FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent,
+            ForeColor = Color.FromArgb(183, 166, 255), Font = new Font("Segoe UI", fontSize, FontStyle.Bold),
+            Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+            Padding = Padding.Empty, Margin = Padding.Empty
         };
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = SurfaceHoverColor;
         return button;
     }
 
-    internal void NavigateForLayoutTest(string page)
+    private Control BuildNoticeCard(string text)
     {
-        switch (page)
+        var card = new NovaCard
         {
-            case "home": ShowDashboard(); break;
-            case "appearance": ShowAppearance(); break;
-            case "performance": ShowPerformance(); break;
-            case "about": ShowAbout(); break;
-            default: throw new ArgumentOutOfRangeException(nameof(page));
-        }
-    }
-
-    internal IReadOnlyList<string> GetLayoutErrors(string label)
-    {
-        var errors = new List<string>();
-        LayoutDiagnostics.Inspect(this, $"{label}: ", errors);
-        return errors;
+            Dock = DockStyle.Fill, Margin = new Padding(8), Padding = new Padding(16, 10, 16, 10),
+            FillColor = Color.FromArgb(13, 21, 34), BorderColor = Color.FromArgb(37, 51, 76), Radius = 14
+        };
+        var label = MakeLabel("i", 11, FontStyle.Bold, Color.FromArgb(190, 176, 255));
+        label.Dock = DockStyle.Left;
+        label.Width = 28;
+        var body = MakeLabel(text, 8.2f, FontStyle.Regular, MutedTextColor);
+        body.Dock = DockStyle.Fill;
+        body.Padding = new Padding(4, 0, 0, 0);
+        card.Controls.Add(body);
+        card.Controls.Add(label);
+        return card;
     }
 }

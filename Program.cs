@@ -25,6 +25,15 @@ internal static class Program
             return;
         }
 
+        if (args.Any(argument => string.Equals(argument, "--installer-self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = RobloxInstallerSelfTest.Run();
+            return;
+        }
+
+        using (var splash = new SplashForm())
+            splash.ShowDialog();
+
         using var betaGate = new BetaGateForm();
         if (betaGate.ShowDialog() != DialogResult.OK)
             return;

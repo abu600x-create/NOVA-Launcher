@@ -167,3 +167,33 @@ internal sealed class LauncherMark : Panel
         e.Graphics.DrawLine(pen, right, Height * 0.72f, right, Height * 0.28f);
     }
 }
+
+internal sealed class NovaPill : Panel
+{
+    private readonly string _text;
+    private readonly Color _foreground;
+
+    public NovaPill(string text, Color background, Color foreground)
+    {
+        _text = text;
+        _foreground = foreground;
+        BackColor = background;
+        DoubleBuffered = true;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var path = new System.Drawing.Drawing2D.GraphicsPath();
+        int d = Math.Min(Height, Width);
+        path.AddArc(0, 0, d, d, 90, 180);
+        path.AddArc(Width - d, 0, d, d, 270, 180);
+        path.CloseFigure();
+        using var brush = new SolidBrush(BackColor);
+        e.Graphics.FillPath(brush, path);
+        using var font = new Font("Segoe UI", 7.2f, FontStyle.Bold);
+        TextRenderer.DrawText(e.Graphics, _text, font, ClientRectangle,
+            _foreground, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+    }
+}

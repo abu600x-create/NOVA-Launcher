@@ -36,6 +36,14 @@ internal static class UiLayoutSelfTest
 
         try
         {
+            using (var splash = new SplashForm())
+            {
+                if (splash.Icon is not null && AppAssets.BrandMark.Width >= 64 && AppAssets.BrandMark.Height >= 64)
+                    passed.Add("NOVA splash and embedded brand icon");
+                else
+                    failures.Add("NOVA splash or embedded brand icon is missing.");
+            }
+
             using (var gate = new BetaGateForm())
             {
                 gate.Show();

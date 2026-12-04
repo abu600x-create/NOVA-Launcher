@@ -8,8 +8,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>NOVA Launcher</AssemblyName>
     <RootNamespace>NovaRobloxLauncher</RootNamespace>
-    <Version>0.2.1</Version>
-    <AssemblyVersion>0.2.1.0</AssemblyVersion>
-    <FileVersion>0.2.1.0</FileVersion>
+    <ApplicationIcon>Assets\NOVA.ico</ApplicationIcon>
+    <Version>0.3.0</Version>
+    <AssemblyVersion>0.3.0.0</AssemblyVersion>
+    <FileVersion>0.3.0.0</FileVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\NOVA.ico" />
+  </ItemGroup>
 </Project>
