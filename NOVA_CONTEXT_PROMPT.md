@@ -1664,3 +1664,1371 @@ GitHub repo был проверен повторно:
 Скрипт `CreateGitHubRepo.bat` в архиве имеет 7,227 characters и совпадает с полным BAT-кодом в разделе 15.1 этого контекста. Он пытается установить GitHub CLI через winget, если gh отсутствует. Для уже существующего NOVA repo этот creator BAT повторно запускать не надо; GitHub подключён и ассистент может напрямую обновлять репозиторий.
 
 Последний подтверждённый кодовый build: GitHub Actions run 10 (`47337764343`) — success. Последующий коммит `b8f0c557259428e77c4baf0ffe80d8e047c890af` меняет только контекстный файл; workflow игнорирует `NOVA_CONTEXT_PROMPT.md` при автоматическом push trigger, поэтому новый EXE не пересобирался и это не требуется, поскольку `Program.cs`/проект не менялись.
+
+
+# 16. НОВЫЙ САМОСТОЯТЕЛЬНЫЙ NOVA BETA GATE — ОБНОВЛЕНИЕ 2026-12-04
+
+## Пользовательский запрос и решения
+Пользователь пожаловался, что UI выглядит криво и похож на шаблон/чужой лаунчер, отдельно потребовал не использовать файлы Voidstrap, а делать собственные файлы и собственную механику; при запуске должно быть красивое окно входа, где нужно ввести пароль BETA.
+В репозитории до этой работы не обнаружены сторонние бинарники, картинки или исходники Voidstrap; прежний UI был слишком шаблонным. Добавлен самостоятельный стартовый экран, который программно рисует собственную графику через WinForms/GDI+.
+
+## Изменённые файлы
+1. Новый `BetaGateForm.cs`: собственный тёмный градиентный экран, точечная текстура, мягкое свечение, монограмма NOVA, двухколоночная композиция, карточка входа, градиентная кнопка и чипы. Сторонние графические файлы и UI framework не используются.
+2. `Program.cs`: до запуска MainForm показывается BetaGateForm. Закрытие окна/ESC или неверный результат закрывает приложение; MainForm запускается только при DialogResult.OK.
+3. `README.md`: документирует собственный UI и локальный beta gate, а также текущие функции/ограничения.
+4. Размер окна gate: 1000x640, минимальный 960x600, чтобы карточка не обрезалась.
+
+## Логика ключа
+Точный ключ: `BETA`, заглавными буквами, чувствителен к регистру. SHA-256: `639181FD63CBAD6E274ECD205B79F5C3E7C11971CAC617EE8BDDCAC6E79B20E7`. Сравнение через CryptographicOperations.FixedTimeEquals. Поле по умолчанию скрывает символы, SHOW/HIDE временно меняет видимость, ENTER отправляет, неверный ключ даёт ошибку и очищает поле.
+ВАЖНО: это локальная beta-заглушка внутри EXE, не серверная авторизация и не защищённая лицензия. Хэш можно извлечь/обойти при анализе бинарника. Для настоящего доступа позже необходима серверная проверка без секретов в клиенте.
+
+## GitHub commits и успешная сборка
+Repo `abu600x-create/NOVA-Launcher`, branch `main`.
+- `8cba652ecbf899580f99768a857d93061499f4ef` — startup gate вызов в Program.cs.
+- `61e468a4c186de86ec074567e26dd360aa722084` — новый BetaGateForm.cs.
+- `480781d0d0bf4b6f27c7ad52161eaf8138f514d3` — правка русского заголовка.
+- `80bf36b0843a5ece1e292b0c48a6c3c47b0ca395` — README.
+- `dc092ad7442c03921ded3ff8f78f2adc3b557c1f` — минимальный размер окна.
+GitHub Actions run #15, ID `47340607208`, head commit `dc092ad7442c03921ded3ff8f78f2adc3b557c1f`, completed/success, все шаги publish/upload успешны. URL: https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47340607208.
+Артефакт ID `15843347884`, `NOVA-Launcher-win-x64`, ZIP 51,672,638 bytes, digest `sha256:cd73bde1fd4ae794ab0cf67203390f7a57999d731718bbeff4a7b0c202021456`. EXE size 51,672,490 bytes, SHA-256 `cb3edc67d5cf8528cdbc14b0f205ae7d31f1a8e625ad4dea094723a6aff354a1`; проверено распознавание PE32+ Windows GUI x86-64.
+Промежуточный run #11 падал только потому, что Program.cs был закоммичен раньше нового класса BetaGateForm (CS0246). После добавления класса сборка #15 успешна. Не считать промежуточный commit текущим нерабочим состоянием.
+Windows build подтверждён, но фактическое открытие UI на ПК пользователя не проверялось.
+
+## Полный текущий исходный код Program.cs
+```csharp
+using System;
+using System.Diagnostics;
+using System.ComponentModel;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Windows.Forms;
+
+namespace NovaRobloxLauncher;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        using var betaGate = new BetaGateForm();
+        if (betaGate.ShowDialog() != DialogResult.OK)
+            return;
+        Application.Run(new MainForm(AppSettings.Load()));
+    }
+}
+
+internal sealed class AppSettings
+{
+    public string FontFamily { get; set; } = "Segoe UI";
+    public string CursorStyle { get; set; } = "Стандартный";
+    public int FpsHint { get; set; } = 144;
+    public bool ReduceLauncherEffects { get; set; }
+    public bool CleanOldLogs { get; set; }
+
+    private static string SettingsDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "NovaRobloxLauncher");
+
+    private static string SettingsPath => Path.Combine(SettingsDirectory, "settings.json");
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath))
+                return new AppSettings();
+
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath))
+                   ?? new AppSettings();
+        }
+        catch
+        {
+            return new AppSettings();
+        }
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(SettingsDirectory);
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(this,
+                new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Не удалось сохранить настройки.\n{ex.Message}",
+                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+}
+
+internal sealed class MainForm : Form
+{
+    private static readonly Color BackgroundColor = Color.FromArgb(13, 16, 25);
+    private static readonly Color SurfaceColor = Color.FromArgb(21, 26, 39);
+    private static readonly Color SurfaceLightColor = Color.FromArgb(29, 36, 53);
+    private static readonly Color AccentColor = Color.FromArgb(117, 92, 255);
+    private static readonly Color MainTextColor = Color.FromArgb(240, 242, 250);
+    private static readonly Color MutedTextColor = Color.FromArgb(150, 160, 181);
+
+    private readonly AppSettings _settings;
+    private readonly Panel _pageHost = new() { Dock = DockStyle.Fill, BackColor = BackgroundColor };
+    private readonly Button _homeNav;
+    private readonly Button _appearanceNav;
+    private readonly Button _performanceNav;
+    private readonly Label _statusLabel;
+
+    public MainForm(AppSettings settings)
+    {
+        _settings = settings;
+
+        Text = "NOVA Launcher";
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(980, 650);
+        Size = new Size(1120, 740);
+        BackColor = BackgroundColor;
+        ForeColor = MainTextColor;
+        Font = new Font("Segoe UI", 9.5f);
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = BackgroundColor,
+            ColumnCount = 2,
+            RowCount = 2,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 224));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var topBar = BuildTopBar();
+        var sidebar = BuildSidebar(out _homeNav, out _appearanceNav, out _performanceNav, out _statusLabel);
+
+        layout.Controls.Add(topBar, 0, 0);
+        layout.SetColumnSpan(topBar, 2);
+        layout.Controls.Add(sidebar, 0, 1);
+        layout.Controls.Add(_pageHost, 1, 1);
+        Controls.Add(layout);
+
+        _homeNav.Click += (_, _) => ShowDashboard();
+        _appearanceNav.Click += (_, _) => ShowAppearance();
+        _performanceNav.Click += (_, _) => ShowPerformance();
+
+        ApplyAppearance();
+        ShowDashboard();
+
+        Shown += (_, _) =>
+        {
+            if (_settings.CleanOldLogs)
+                CleanOldRobloxLogs(showResult: false);
+        };
+
+        FormClosing += (_, _) => _settings.Save();
+    }
+
+    private Panel BuildTopBar()
+    {
+        var bar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(17, 21, 33),
+            Padding = new Padding(24, 0, 24, 0)
+        };
+
+        var logo = new Panel
+        {
+            Size = new Size(38, 38),
+            Location = new Point(24, 17),
+            BackColor = AccentColor
+        };
+        logo.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var brush = new LinearGradientBrush(logo.ClientRectangle,
+                Color.FromArgb(143, 111, 255), Color.FromArgb(74, 115, 255), 35f);
+            using var path = RoundedRect(new Rectangle(0, 0, logo.Width - 1, logo.Height - 1), 11);
+            e.Graphics.FillPath(brush, path);
+            using var font = new Font("Segoe UI", 16, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics, "N", font, logo.ClientRectangle,
+                Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        };
+
+        var brand = MakeLabel("NOVA", 15, FontStyle.Bold, MainTextColor);
+        brand.Location = new Point(73, 14);
+        brand.AutoSize = true;
+        var subtitle = MakeLabel("ROBLOX LAUNCHER  /  PROTOTYPE", 8.5f, FontStyle.Bold, MutedTextColor);
+        subtitle.Location = new Point(74, 39);
+        subtitle.AutoSize = true;
+
+        var build = MakeLabel("BUILD 0.1.0", 8.5f, FontStyle.Bold, MutedTextColor);
+        build.AutoSize = true;
+        build.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        build.Location = new Point(Width - 150, 28);
+        bar.Resize += (_, _) => build.Location = new Point(bar.Width - 140, 28);
+
+        bar.Controls.Add(logo);
+        bar.Controls.Add(brand);
+        bar.Controls.Add(subtitle);
+        bar.Controls.Add(build);
+        return bar;
+    }
+
+    private Panel BuildSidebar(out Button home, out Button appearance, out Button performance, out Label status)
+    {
+        var sidebar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.FromArgb(17, 21, 33),
+            Padding = new Padding(16, 24, 16, 18)
+        };
+
+        var section = MakeLabel("WORKSPACE", 8.5f, FontStyle.Bold, MutedTextColor);
+        section.Location = new Point(18, 18);
+        section.AutoSize = true;
+
+        home = MakeNavButton("⌂     Главная", true);
+        appearance = MakeNavButton("◈     Внешний вид", false);
+        performance = MakeNavButton("⚡     Оптимизация", false);
+
+        home.Location = new Point(12, 52);
+        appearance.Location = new Point(12, 106);
+        performance.Location = new Point(12, 160);
+
+        var divider = new Panel
+        {
+            BackColor = Color.FromArgb(39, 46, 64),
+            Height = 1,
+            Location = new Point(16, 230),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+
+        var statusLabel = MakeLabel("●  READY", 8.5f, FontStyle.Bold, Color.FromArgb(104, 214, 165));
+        status = statusLabel;
+        statusLabel.AutoSize = true;
+        statusLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        statusLabel.Location = new Point(20, sidebar.Height - 43);
+        sidebar.Resize += (_, _) => statusLabel.Location = new Point(20, sidebar.Height - 43);
+
+        var version = MakeLabel("NOVA  •  EARLY BUILD", 8, FontStyle.Regular, MutedTextColor);
+        version.AutoSize = true;
+        version.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        version.Location = new Point(20, sidebar.Height - 23);
+        sidebar.Resize += (_, _) => version.Location = new Point(20, sidebar.Height - 23);
+
+        sidebar.Controls.Add(section);
+        sidebar.Controls.Add(home);
+        sidebar.Controls.Add(appearance);
+        sidebar.Controls.Add(performance);
+        sidebar.Controls.Add(divider);
+        sidebar.Controls.Add(status);
+        sidebar.Controls.Add(version);
+        return sidebar;
+    }
+
+    private static Button MakeNavButton(string text, bool selected)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Size = new Size(180, 44),
+            FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(13, 0, 0, 0),
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            BackColor = selected ? Color.FromArgb(44, 44, 75) : Color.Transparent,
+            ForeColor = selected ? Color.White : MutedTextColor,
+            Cursor = Cursors.Hand
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(34, 41, 60);
+        return button;
+    }
+
+    private void SetActiveNavigation(Button active)
+    {
+        foreach (var button in new[] { _homeNav, _appearanceNav, _performanceNav })
+        {
+            bool selected = button == active;
+            button.BackColor = selected ? Color.FromArgb(44, 44, 75) : Color.Transparent;
+            button.ForeColor = selected ? Color.White : MutedTextColor;
+        }
+    }
+
+    private void ShowDashboard()
+    {
+        SetActiveNavigation(_homeNav);
+        _pageHost.Controls.Clear();
+
+        var page = NewScrollablePage();
+        page.Controls.Add(MakePageTitle("Добро пожаловать в NOVA", "Твой Roblox — твои настройки. Это первый прототип лаунчера."));
+
+        var hero = new GradientPanel
+        {
+            Location = new Point(28, 104),
+            Size = new Size(790, 218),
+            Radius = 22,
+            ReducedEffects = _settings.ReduceLauncherEffects,
+            ColorA = Color.FromArgb(54, 46, 112),
+            ColorB = Color.FromArgb(34, 75, 135),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        var heroTag = MakeLabel("YOUR GAME. YOUR RULES.", 8.5f, FontStyle.Bold, Color.FromArgb(203, 198, 255));
+        heroTag.Location = new Point(28, 28);
+        heroTag.AutoSize = true;
+        var heroTitle = MakeLabel("Готов к игре?", 25, FontStyle.Bold, Color.White);
+        heroTitle.Location = new Point(26, 62);
+        heroTitle.AutoSize = true;
+        var heroSub = MakeLabel("Запусти Roblox в один клик — без лишних модификаций клиента.", 9.5f, FontStyle.Regular, Color.FromArgb(224, 228, 255));
+        heroSub.Location = new Point(29, 111);
+        heroSub.AutoSize = true;
+        var play = MakeAccentButton("ЗАПУСТИТЬ ROBLOX", 180, 44);
+        play.Location = new Point(28, 150);
+        play.Click += (_, _) => LaunchRoblox();
+        hero.Controls.Add(heroTag);
+        hero.Controls.Add(heroTitle);
+        hero.Controls.Add(heroSub);
+        hero.Controls.Add(play);
+        page.Controls.Add(hero);
+
+        var cardsTop = 344;
+        var cardWidth = 250;
+        var appearanceCard = BuildInfoCard("01  /  PERSONALIZE", "Внешний вид", "Выбери шрифт и курсор интерфейса лаунчера.", "Настроить", ShowAppearance);
+        appearanceCard.Location = new Point(28, cardsTop);
+        appearanceCard.Size = new Size(cardWidth, 142);
+        page.Controls.Add(appearanceCard);
+
+        var performanceCard = BuildInfoCard("02  /  PERFORMANCE", "Оптимизация", "Очистка старых логов и подсказка по FPS.", "Открыть", ShowPerformance);
+        performanceCard.Location = new Point(292, cardsTop);
+        performanceCard.Size = new Size(cardWidth, 142);
+        page.Controls.Add(performanceCard);
+
+        var safeCard = BuildInfoCard("03  /  SAFE BY DESIGN", "Безопасная основа", "Не внедряем DLL и не обходим защиту Roblox.", "Подробнее", ShowPerformance);
+        safeCard.Location = new Point(556, cardsTop);
+        safeCard.Size = new Size(cardWidth, 142);
+        page.Controls.Add(safeCard);
+
+        var foot = MakeLabel("NOVA не меняет игровые файлы. Настройки оформления применяются только к самому лаунчеру.", 8.5f, FontStyle.Regular, MutedTextColor);
+        foot.Location = new Point(30, 510);
+        foot.AutoSize = true;
+        page.Controls.Add(foot);
+
+        _pageHost.Controls.Add(page);
+        ApplyAppearance();
+    }
+
+    private void ShowAppearance()
+    {
+        SetActiveNavigation(_appearanceNav);
+        _pageHost.Controls.Clear();
+        var page = NewScrollablePage();
+        page.Controls.Add(MakePageTitle("Внешний вид", "Персонализируй интерфейс NOVA под себя."));
+
+        var card = MakeCard(28, 104, 790, 300);
+        card.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        card.Controls.Add(MakeLabel("ТИПОГРАФИКА", 8.5f, FontStyle.Bold, MutedTextColor, new Point(24, 22)));
+        card.Controls.Add(MakeLabel("Шрифт интерфейса", 11, FontStyle.Bold, MainTextColor, new Point(24, 58)));
+        card.Controls.Add(MakeLabel("Меняет текст и элементы внутри лаунчера.", 8.5f, FontStyle.Regular, MutedTextColor, new Point(24, 84)));
+
+        var fontCombo = MakeCombo(new[] { "Segoe UI", "Arial", "Calibri", "Consolas", "Georgia", "Trebuchet MS" });
+        fontCombo.Location = new Point(470, 57);
+        fontCombo.Width = 270;
+        fontCombo.SelectedItem = _settings.FontFamily;
+        if (fontCombo.SelectedIndex < 0) fontCombo.SelectedIndex = 0;
+        fontCombo.SelectedIndexChanged += (_, _) =>
+        {
+            _settings.FontFamily = Convert.ToString(fontCombo.SelectedItem) ?? "Segoe UI";
+            ApplyAppearance();
+            _settings.Save();
+        };
+        card.Controls.Add(fontCombo);
+
+        card.Controls.Add(MakeLine(24, 126, 740));
+        card.Controls.Add(MakeLabel("КУРСОР", 8.5f, FontStyle.Bold, MutedTextColor, new Point(24, 151)));
+        card.Controls.Add(MakeLabel("Стиль курсора", 11, FontStyle.Bold, MainTextColor, new Point(24, 187)));
+        card.Controls.Add(MakeLabel("Курсор применяется только в окне NOVA.", 8.5f, FontStyle.Regular, MutedTextColor, new Point(24, 213)));
+
+        var cursorCombo = MakeCombo(new[] { "Стандартный", "Рука", "Прицел" });
+        cursorCombo.Location = new Point(470, 186);
+        cursorCombo.Width = 270;
+        cursorCombo.SelectedItem = _settings.CursorStyle;
+        if (cursorCombo.SelectedIndex < 0) cursorCombo.SelectedIndex = 0;
+        cursorCombo.SelectedIndexChanged += (_, _) =>
+        {
+            _settings.CursorStyle = Convert.ToString(cursorCombo.SelectedItem) ?? "Стандартный";
+            ApplyAppearance();
+            _settings.Save();
+        };
+        card.Controls.Add(cursorCombo);
+
+        var preview = MakeCard(28, 426, 790, 100);
+        preview.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        preview.BackColor = Color.FromArgb(25, 32, 49);
+        preview.Controls.Add(MakeLabel("ПРЕДПРОСМОТР", 8, FontStyle.Bold, MutedTextColor, new Point(20, 16)));
+        preview.Controls.Add(MakeLabel("NOVA Launcher  •  Всё выглядит так, как нравится тебе.", 12, FontStyle.Bold, MainTextColor, new Point(20, 44)));
+        page.Controls.Add(card);
+        page.Controls.Add(preview);
+        _pageHost.Controls.Add(page);
+        ApplyAppearance();
+    }
+
+    private void ShowPerformance()
+    {
+        SetActiveNavigation(_performanceNav);
+        _pageHost.Controls.Clear();
+        var page = NewScrollablePage();
+        page.Controls.Add(MakePageTitle("Оптимизация", "Полезные настройки без вмешательства во внутренности Roblox."));
+
+        var fpsCard = MakeCard(28, 104, 790, 170);
+        fpsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        fpsCard.Controls.Add(MakeLabel("FPS / FRAME RATE", 8.5f, FontStyle.Bold, MutedTextColor, new Point(24, 20)));
+        fpsCard.Controls.Add(MakeLabel("Желаемый лимит кадров", 11, FontStyle.Bold, MainTextColor, new Point(24, 57)));
+        fpsCard.Controls.Add(MakeLabel("Это памятка для штатной настройки Roblox, а не внешний unlocker.", 8.5f, FontStyle.Regular, MutedTextColor, new Point(24, 83)));
+
+        var fpsCombo = MakeCombo(new[] { "60 FPS", "120 FPS", "144 FPS", "240 FPS" });
+        fpsCombo.Location = new Point(590, 55);
+        fpsCombo.Width = 150;
+        fpsCombo.SelectedItem = $"{_settings.FpsHint} FPS";
+        if (fpsCombo.SelectedIndex < 0) fpsCombo.SelectedIndex = 2;
+        fpsCombo.SelectedIndexChanged += (_, _) =>
+        {
+            var value = Convert.ToString(fpsCombo.SelectedItem) ?? "144 FPS";
+            _settings.FpsHint = int.TryParse(value.Split(' ')[0], out int fps) ? fps : 144;
+            _settings.Save();
+        };
+        fpsCard.Controls.Add(fpsCombo);
+
+        var fpsNote = MakeLabel("В игре открой Esc → Settings → Maximum Frame Rate и выбери такое же значение. Доступные пункты зависят от версии клиента.", 8.5f, FontStyle.Regular, Color.FromArgb(195, 205, 225));
+        fpsNote.Location = new Point(24, 119);
+        fpsNote.Size = new Size(710, 36);
+        fpsCard.Controls.Add(fpsNote);
+
+        var cleanupCard = MakeCard(28, 294, 790, 194);
+        cleanupCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        cleanupCard.Controls.Add(MakeLabel("CLEANUP", 8.5f, FontStyle.Bold, MutedTextColor, new Point(24, 20)));
+        cleanupCard.Controls.Add(MakeLabel("Обслуживание", 11, FontStyle.Bold, MainTextColor, new Point(24, 54)));
+        cleanupCard.Controls.Add(MakeLabel("Удаляет только файлы логов Roblox старше 14 дней. Игровые файлы и аккаунт не затрагиваются.", 8.5f, FontStyle.Regular, MutedTextColor, new Point(24, 80)));
+
+        var cleanButton = MakeSecondaryButton("ОЧИСТИТЬ СТАРЫЕ ЛОГИ", 210, 40);
+        cleanButton.Location = new Point(24, 126);
+        cleanButton.Click += (_, _) => CleanOldRobloxLogs(showResult: true);
+        cleanupCard.Controls.Add(cleanButton);
+
+        var optionsCard = MakeCard(28, 508, 790, 136);
+        optionsCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        optionsCard.Controls.Add(MakeLabel("АВТОМАТИЗАЦИЯ", 8.5f, FontStyle.Bold, MutedTextColor, new Point(24, 16)));
+
+        var cleanToggle = new CheckBox
+        {
+            Text = "Автоматически удалять логи старше 14 дней при запуске NOVA",
+            Checked = _settings.CleanOldLogs,
+            AutoSize = true,
+            Location = new Point(24, 54),
+            ForeColor = MainTextColor,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 9.5f),
+            Cursor = Cursors.Hand
+        };
+        cleanToggle.CheckedChanged += (_, _) =>
+        {
+            _settings.CleanOldLogs = cleanToggle.Checked;
+            _settings.Save();
+        };
+
+        var reduceToggle = new CheckBox
+        {
+            Text = "Убрать градиентный фон на главном экране NOVA",
+            Checked = _settings.ReduceLauncherEffects,
+            AutoSize = true,
+            Location = new Point(24, 85),
+            ForeColor = MainTextColor,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", 9.5f),
+            Cursor = Cursors.Hand
+        };
+        reduceToggle.CheckedChanged += (_, _) =>
+        {
+            _settings.ReduceLauncherEffects = reduceToggle.Checked;
+            _settings.Save();
+            _statusLabel.Text = reduceToggle.Checked ? "●  LOW EFFECTS" : "●  READY";
+        };
+
+        optionsCard.Controls.Add(cleanToggle);
+        optionsCard.Controls.Add(reduceToggle);
+
+        var disclaimer = MakeLabel("Важно: очистка логов и эффекты интерфейса не повышают FPS внутри игры сами по себе. Мы не патчим Roblox, не внедряем DLL и не меняем память процесса.", 8.5f, FontStyle.Regular, MutedTextColor);
+        disclaimer.Location = new Point(30, 660);
+        disclaimer.Size = new Size(770, 42);
+
+        page.Controls.Add(fpsCard);
+        page.Controls.Add(cleanupCard);
+        page.Controls.Add(optionsCard);
+        page.Controls.Add(disclaimer);
+        _pageHost.Controls.Add(page);
+        ApplyAppearance();
+    }
+
+    private void LaunchRoblox()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("roblox://") { UseShellExecute = true });
+            _statusLabel.Text = "●  LAUNCH REQUESTED";
+        }
+        catch
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("https://www.roblox.com/home") { UseShellExecute = true });
+                _statusLabel.Text = "●  OPENED WEBSITE";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Не удалось открыть Roblox.\n{ex.Message}", "NOVA Launcher",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                _statusLabel.Text = "●  LAUNCH ERROR";
+            }
+        }
+    }
+
+    private void CleanOldRobloxLogs(bool showResult)
+    {
+        string logsPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Roblox", "logs");
+
+        if (!Directory.Exists(logsPath))
+        {
+            if (showResult)
+                MessageBox.Show("Папка логов Roblox не найдена. Возможно, Roblox ещё не запускался.",
+                    "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        int deleted = 0;
+        DateTime limit = DateTime.UtcNow.AddDays(-14);
+        try
+        {
+            foreach (string file in Directory.EnumerateFiles(logsPath, "*", SearchOption.TopDirectoryOnly))
+            {
+                try
+                {
+                    if (File.GetLastWriteTimeUtc(file) < limit)
+                    {
+                        File.Delete(file);
+                        deleted++;
+                    }
+                }
+                catch
+                {
+                    // A locked log is skipped; the cleanup continues.
+                }
+            }
+
+            if (showResult)
+                MessageBox.Show($"Готово. Удалено старых файлов логов: {deleted}.", "NOVA Launcher",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            if (showResult)
+                MessageBox.Show($"Не удалось завершить очистку.\n{ex.Message}", "NOVA Launcher",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ApplyAppearance()
+    {
+        string family = FontFamilyExists(_settings.FontFamily) ? _settings.FontFamily : "Segoe UI";
+        ApplyFontToTree(this, family);
+
+        Cursor cursor = _settings.CursorStyle switch
+        {
+            "Рука" => Cursors.Hand,
+            "Прицел" => Cursors.Cross,
+            _ => Cursors.Arrow
+        };
+        ApplyCursorToTree(this, cursor);
+    }
+
+    private static bool FontFamilyExists(string family)
+    {
+        try
+        {
+            using var font = new Font(family, 10);
+            return string.Equals(font.Name, family, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    private static void ApplyFontToTree(Control root, string family)
+    {
+        foreach (Control child in root.Controls)
+        {
+            try
+            {
+                child.Font = new Font(family, child.Font.Size, child.Font.Style, GraphicsUnit.Point);
+            }
+            catch { }
+            ApplyFontToTree(child, family);
+        }
+    }
+
+    private static void ApplyCursorToTree(Control root, Cursor cursor)
+    {
+        root.Cursor = cursor;
+        foreach (Control child in root.Controls)
+            ApplyCursorToTree(child, cursor);
+    }
+
+    private static Panel NewScrollablePage() => new()
+    {
+        Dock = DockStyle.Fill,
+        BackColor = BackgroundColor,
+        AutoScroll = true,
+        Padding = new Padding(0),
+    };
+
+    private static Panel MakePageTitle(string title, string subtitle)
+    {
+        var panel = new Panel { Location = new Point(28, 22), Size = new Size(790, 64), BackColor = Color.Transparent };
+        var heading = MakeLabel(title, 21, FontStyle.Bold, MainTextColor);
+        heading.Location = new Point(0, 0);
+        heading.AutoSize = true;
+        var sub = MakeLabel(subtitle, 8.8f, FontStyle.Regular, MutedTextColor);
+        sub.Location = new Point(2, 39);
+        sub.AutoSize = true;
+        panel.Controls.Add(heading);
+        panel.Controls.Add(sub);
+        return panel;
+    }
+
+    private static Panel BuildInfoCard(string tag, string title, string description, string buttonText, Action action)
+    {
+        var card = MakeCard(0, 0, 250, 142);
+        card.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+        card.Controls.Add(MakeLabel(tag, 7.5f, FontStyle.Bold, MutedTextColor, new Point(17, 14)));
+        card.Controls.Add(MakeLabel(title, 12, FontStyle.Bold, MainTextColor, new Point(17, 40)));
+        var desc = MakeLabel(description, 8.2f, FontStyle.Regular, MutedTextColor);
+        desc.Location = new Point(17, 67);
+        desc.Size = new Size(215, 34);
+        card.Controls.Add(desc);
+        var button = MakeTextButton(buttonText + "  →", 9, 17);
+        button.Location = new Point(13, 105);
+        button.Click += (_, _) => action();
+        card.Controls.Add(button);
+        return card;
+    }
+
+    private static Panel MakeCard(int x, int y, int width, int height) => new()
+    {
+        Location = new Point(x, y),
+        Size = new Size(width, height),
+        BackColor = SurfaceColor,
+        Padding = new Padding(0)
+    };
+
+    private static Label MakeLabel(string text, float size, FontStyle style, Color color, Point? location = null)
+    {
+        var label = new Label
+        {
+            Text = text,
+            AutoSize = true,
+            ForeColor = color,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", size, style),
+            UseMnemonic = false
+        };
+        if (location.HasValue) label.Location = location.Value;
+        return label;
+    }
+
+    private static ComboBox MakeCombo(string[] values)
+    {
+        var combo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceLightColor,
+            ForeColor = MainTextColor,
+            Font = new Font("Segoe UI", 9.5f),
+            IntegralHeight = false,
+            Height = 34,
+            Cursor = Cursors.Hand
+        };
+        combo.Items.AddRange(values);
+        return combo;
+    }
+
+    private static Button MakeAccentButton(string text, int width, int height)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Size = new Size(width, height),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(244, 243, 255),
+            ForeColor = Color.FromArgb(55, 48, 105),
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = Color.White;
+        return button;
+    }
+
+    private static Button MakeSecondaryButton(string text, int width, int height)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Size = new Size(width, height),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceLightColor,
+            ForeColor = MainTextColor,
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        button.FlatAppearance.BorderColor = Color.FromArgb(57, 68, 91);
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 51, 72);
+        return button;
+    }
+
+    private static Button MakeTextButton(string text, float fontSize, int width)
+    {
+        var button = new Button
+        {
+            Text = text,
+            Size = new Size(width + 34, 28),
+            FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleLeft,
+            BackColor = Color.Transparent,
+            ForeColor = Color.FromArgb(176, 160, 255),
+            Font = new Font("Segoe UI", fontSize, FontStyle.Bold),
+            Cursor = Cursors.Hand,
+            Padding = new Padding(3, 0, 0, 0)
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.MouseOverBackColor = SurfaceLightColor;
+        return button;
+    }
+
+    private static Panel MakeLine(int x, int y, int width) => new()
+    {
+        Location = new Point(x, y),
+        Size = new Size(width, 1),
+        BackColor = Color.FromArgb(43, 51, 70)
+    };
+
+    private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+    {
+        int diameter = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+}
+
+internal sealed class GradientPanel : Panel
+{
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public int Radius { get; set; } = 18;
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Color ColorA { get; set; } = Color.FromArgb(54, 46, 112);
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Color ColorB { get; set; } = Color.FromArgb(34, 75, 135);
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool ReducedEffects { get; set; }
+
+    public GradientPanel()
+    {
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), Radius);
+        if (ReducedEffects)
+        {
+            using var solid = new SolidBrush(Color.FromArgb(39, 48, 77));
+            e.Graphics.FillPath(solid, path);
+        }
+        else
+        {
+            using var brush = new LinearGradientBrush(ClientRectangle, ColorA, ColorB, 25f);
+            e.Graphics.FillPath(brush, path);
+        }
+    }
+
+    private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+    {
+        int diameter = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+}
+```
+
+## Полный текущий исходный код BetaGateForm.cs
+```csharp
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
+
+namespace NovaRobloxLauncher;
+
+/// <summary>
+/// Original NOVA beta access screen. All visuals are drawn by this project;
+/// no external launcher assets or third-party UI source is used.
+/// </summary>
+internal sealed class BetaGateForm : Form
+{
+    // This is a local beta gate, not server-side authentication.
+    // A real production access system must validate keys on a server.
+    private const string BetaKeySha256 = "639181FD63CBAD6E274ECD205B79F5C3E7C11971CAC617EE8BDDCAC6E79B20E7";
+
+    private readonly TextBox _keyBox = new();
+    private readonly Label _feedback = new();
+    private GateButton _continueButton = null!;
+    private Button _revealButton = null!;
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
+
+    public BetaGateForm()
+    {
+        Text = "NOVA / Beta Access";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(1000, 640);
+        MinimumSize = new Size(960, 600);
+        BackColor = Color.FromArgb(8, 11, 19);
+        ForeColor = Color.FromArgb(241, 244, 255);
+        Font = new Font("Segoe UI", 9.5f);
+        KeyPreview = true;
+        DoubleBuffered = true;
+
+        var canvas = new GateCanvas { Dock = DockStyle.Fill };
+        canvas.MouseDown += DragWindow;
+        Controls.Add(canvas);
+
+        var header = BuildHeader();
+        var main = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            Padding = new Padding(46, 22, 46, 30),
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = Padding.Empty
+        };
+        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        main.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        canvas.Controls.Add(main);
+        canvas.Controls.Add(header);
+
+        main.Controls.Add(BuildWelcomePanel(), 0, 0);
+        main.Controls.Add(BuildAccessCardHost(), 1, 0);
+
+        AcceptButton = _continueButton;
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) Close(); };
+    }
+
+    private Panel BuildHeader()
+    {
+        var header = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 72,
+            BackColor = Color.Transparent
+        };
+        header.MouseDown += DragWindow;
+
+        var mark = new NovaMark { Location = new Point(42, 18), Size = new Size(36, 36) };
+        var wordmark = MakeLabel("NOVA", 13, FontStyle.Bold, Color.FromArgb(245, 247, 255));
+        wordmark.Location = new Point(89, 15);
+        wordmark.AutoSize = true;
+
+        var subtitle = MakeLabel("ROBLOX TOOLKIT", 7.5f, FontStyle.Bold, Color.FromArgb(129, 144, 171));
+        subtitle.Location = new Point(90, 38);
+        subtitle.AutoSize = true;
+
+        var environment = MakeLabel("●  PRIVATE BETA", 8, FontStyle.Bold, Color.FromArgb(91, 220, 170));
+        environment.AutoSize = true;
+        environment.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        environment.Location = new Point(Width - 196, 27);
+        header.Resize += (_, _) => environment.Location = new Point(header.Width - 200, 27);
+
+        var close = new Button
+        {
+            Text = "×",
+            Size = new Size(38, 34),
+            Location = new Point(header.Width - 54, 18),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.Transparent,
+            ForeColor = Color.FromArgb(159, 171, 194),
+            Font = new Font("Segoe UI", 17),
+            Cursor = Cursors.Hand,
+            TabStop = false
+        };
+        close.FlatAppearance.BorderSize = 0;
+        close.FlatAppearance.MouseOverBackColor = Color.FromArgb(68, 34, 52);
+        close.Click += (_, _) => Close();
+
+        header.Controls.Add(mark);
+        header.Controls.Add(wordmark);
+        header.Controls.Add(subtitle);
+        header.Controls.Add(environment);
+        header.Controls.Add(close);
+        return header;
+    }
+
+    private static Panel BuildWelcomePanel()
+    {
+        var panel = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+
+        var eyebrow = MakeLabel("A NEW WAY TO START", 8.5f, FontStyle.Bold, Color.FromArgb(184, 169, 255));
+        eyebrow.Location = new Point(4, 68);
+        eyebrow.AutoSize = true;
+
+        var title = MakeLabel("Твоё игровое\nпространство.\nТвоя NOVA.", 32, FontStyle.Bold, Color.FromArgb(246, 247, 255));
+        title.Location = new Point(0, 108);
+        title.Size = new Size(420, 150);
+
+        var description = MakeLabel(
+            "Мы создаём собственный инструмент для Roblox —\nс отдельным интерфейсом, настройками и логикой.\nБез чужих оболочек и непонятных модификаций.",
+            9.5f,
+            FontStyle.Regular,
+            Color.FromArgb(151, 165, 190));
+        description.Location = new Point(3, 278);
+        description.Size = new Size(410, 70);
+
+        var chipOne = MakeChip("✦   ORIGINAL NOVA UI", 2, 382, 158);
+        var chipTwo = MakeChip("⚡   QUICK ACCESS", 170, 382, 146);
+        var chipThree = MakeChip("◈   SAFE TOOLING", 2, 428, 146);
+
+        var projectLine = MakeLabel("BUILT FROM ZERO  /  NOVA PROJECT", 7.5f, FontStyle.Bold, Color.FromArgb(91, 108, 139));
+        projectLine.Location = new Point(4, 510);
+        projectLine.AutoSize = true;
+
+        panel.Controls.Add(eyebrow);
+        panel.Controls.Add(title);
+        panel.Controls.Add(description);
+        panel.Controls.Add(chipOne);
+        panel.Controls.Add(chipTwo);
+        panel.Controls.Add(chipThree);
+        panel.Controls.Add(projectLine);
+        return panel;
+    }
+
+    private Panel BuildAccessCardHost()
+    {
+        var host = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        var card = new GateCard
+        {
+            Size = new Size(414, 452),
+            Anchor = AnchorStyles.None,
+            Location = new Point(0, 0)
+        };
+        host.Controls.Add(card);
+
+        void CenterCard()
+        {
+            card.Location = new Point(
+                Math.Max(0, (host.ClientSize.Width - card.Width) / 2),
+                Math.Max(0, (host.ClientSize.Height - card.Height) / 2));
+        }
+        host.Resize += (_, _) => CenterCard();
+        Shown += (_, _) => CenterCard();
+
+        var badge = MakeLabel("✦   BETA ACCESS", 8.5f, FontStyle.Bold, Color.FromArgb(193, 180, 255));
+        badge.Location = new Point(34, 32);
+        badge.AutoSize = true;
+
+        var heading = MakeLabel("Добро пожаловать", 22, FontStyle.Bold, Color.FromArgb(244, 246, 255));
+        heading.Location = new Point(32, 79);
+        heading.AutoSize = true;
+
+        var explanation = MakeLabel("Введи beta-ключ, чтобы продолжить.\nДоступ открыт участникам тестирования.", 9, FontStyle.Regular, Color.FromArgb(145, 159, 184));
+        explanation.Location = new Point(35, 122);
+        explanation.Size = new Size(340, 42);
+
+        var keyCaption = MakeLabel("ACCESS KEY", 8, FontStyle.Bold, Color.FromArgb(174, 188, 213));
+        keyCaption.Location = new Point(35, 190);
+        keyCaption.AutoSize = true;
+
+        var input = new GateCard
+        {
+            Location = new Point(32, 216),
+            Size = new Size(350, 58),
+            Radius = 12,
+            FillColor = Color.FromArgb(11, 17, 29),
+            BorderColor = Color.FromArgb(48, 62, 89)
+        };
+
+        _keyBox.BorderStyle = BorderStyle.None;
+        _keyBox.BackColor = Color.FromArgb(11, 17, 29);
+        _keyBox.ForeColor = Color.FromArgb(244, 246, 255);
+        _keyBox.Font = new Font("Segoe UI", 12, FontStyle.Regular);
+        _keyBox.UseSystemPasswordChar = true;
+        _keyBox.Location = new Point(16, 18);
+        _keyBox.Width = 244;
+        _keyBox.TabIndex = 0;
+        _keyBox.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                ValidateKey();
+            }
+        };
+
+        _revealButton = new Button
+        {
+            Text = "SHOW",
+            Size = new Size(66, 30),
+            Location = new Point(270, 13),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.FromArgb(11, 17, 29),
+            ForeColor = Color.FromArgb(136, 151, 178),
+            Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+            Cursor = Cursors.Hand,
+            TabStop = false
+        };
+        _revealButton.FlatAppearance.BorderSize = 0;
+        _revealButton.Click += (_, _) =>
+        {
+            _keyBox.UseSystemPasswordChar = !_keyBox.UseSystemPasswordChar;
+            _revealButton.Text = _keyBox.UseSystemPasswordChar ? "SHOW" : "HIDE";
+            _keyBox.Focus();
+        };
+
+        input.Controls.Add(_keyBox);
+        input.Controls.Add(_revealButton);
+
+        _continueButton = new GateButton("CONTINUE TO NOVA")
+        {
+            Location = new Point(32, 299),
+            Size = new Size(350, 54),
+            TabIndex = 1
+        };
+        _continueButton.Click += (_, _) => ValidateKey();
+
+        _feedback.Text = "Требуется ключ раннего доступа.";
+        _feedback.Location = new Point(35, 367);
+        _feedback.Size = new Size(342, 25);
+        _feedback.AutoSize = false;
+        _feedback.Font = new Font("Segoe UI", 8.5f);
+        _feedback.ForeColor = Color.FromArgb(145, 159, 184);
+        _feedback.BackColor = Color.Transparent;
+
+        var line = new Panel { Location = new Point(34, 407), Size = new Size(346, 1), BackColor = Color.FromArgb(42, 55, 78) };
+        var footerLeft = MakeLabel("NOVA LABS", 7.5f, FontStyle.Bold, Color.FromArgb(115, 131, 158));
+        footerLeft.Location = new Point(35, 424);
+        footerLeft.AutoSize = true;
+        var footerRight = MakeLabel("BUILD 0.2.0  /  BETA", 7.5f, FontStyle.Bold, Color.FromArgb(115, 131, 158));
+        footerRight.Location = new Point(244, 424);
+        footerRight.AutoSize = true;
+
+        card.Controls.Add(badge);
+        card.Controls.Add(heading);
+        card.Controls.Add(explanation);
+        card.Controls.Add(keyCaption);
+        card.Controls.Add(input);
+        card.Controls.Add(_continueButton);
+        card.Controls.Add(_feedback);
+        card.Controls.Add(line);
+        card.Controls.Add(footerLeft);
+        card.Controls.Add(footerRight);
+        AcceptButton = _continueButton;
+
+        host.Resize += (_, _) => CenterCard();
+        return host;
+    }
+
+    private void ValidateKey()
+    {
+        byte[] entered = SHA256.HashData(Encoding.UTF8.GetBytes(_keyBox.Text));
+        byte[] expected = Convert.FromHexString(BetaKeySha256);
+        if (CryptographicOperations.FixedTimeEquals(entered, expected))
+        {
+            DialogResult = DialogResult.OK;
+            Close();
+            return;
+        }
+
+        _feedback.Text = "Ключ не подошёл. Проверь ввод и попробуй снова.";
+        _feedback.ForeColor = Color.FromArgb(255, 112, 132);
+        _keyBox.Clear();
+        _keyBox.Focus();
+    }
+
+    private void DragWindow(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, (nint)2, nint.Zero);
+    }
+
+    private static Label MakeLabel(string text, float size, FontStyle style, Color color)
+    {
+        return new Label
+        {
+            Text = text,
+            AutoSize = true,
+            ForeColor = color,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", size, style),
+            UseMnemonic = false
+        };
+    }
+
+    private static Label MakeChip(string text, int x, int y, int width)
+    {
+        return new Label
+        {
+            Text = text,
+            Location = new Point(x, y),
+            Size = new Size(width, 31),
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Color.FromArgb(190, 201, 224),
+            BackColor = Color.FromArgb(24, 32, 51),
+            Font = new Font("Segoe UI", 7.5f, FontStyle.Bold)
+        };
+    }
+}
+
+internal sealed class GateCanvas : Panel
+{
+    public GateCanvas() { DoubleBuffered = true; ResizeRedraw = true; }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var background = new LinearGradientBrush(ClientRectangle,
+            Color.FromArgb(8, 12, 22), Color.FromArgb(13, 16, 31), 25f))
+            g.FillRectangle(background, ClientRectangle);
+
+        using (var glow = new SolidBrush(Color.FromArgb(30, 116, 87, 220)))
+            g.FillEllipse(glow, Width - 520, -260, 650, 650);
+        using (var glow = new SolidBrush(Color.FromArgb(18, 54, 115, 220)))
+            g.FillEllipse(glow, -320, Height - 270, 600, 600);
+
+        using var dot = new SolidBrush(Color.FromArgb(24, 152, 167, 202));
+        for (int x = 20; x < Width; x += 38)
+            for (int y = 88; y < Height; y += 38)
+                g.FillEllipse(dot, x, y, 1.5f, 1.5f);
+
+        using var border = new Pen(Color.FromArgb(44, 104, 119, 152), 1);
+        g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+    }
+}
+
+internal sealed class GateCard : Panel
+{
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int Radius { get; set; } = 18;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Color FillColor { get; set; } = Color.FromArgb(18, 25, 41);
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Color BorderColor { get; set; } = Color.FromArgb(45, 59, 83);
+
+    public GateCard() { DoubleBuffered = true; ResizeRedraw = true; }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = MakePath();
+        using var brush = new SolidBrush(FillColor);
+        e.Graphics.FillPath(brush, path);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = MakePath();
+        using var pen = new Pen(BorderColor, 1);
+        e.Graphics.DrawPath(pen, path);
+    }
+
+    private GraphicsPath MakePath()
+    {
+        var bounds = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+        int d = Math.Min(Radius * 2, Math.Min(bounds.Width, bounds.Height));
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+}
+
+internal sealed class NovaMark : Panel
+{
+    public NovaMark() { DoubleBuffered = true; ResizeRedraw = true; }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = new GraphicsPath();
+        int d = Math.Min(20, Math.Min(Width, Height));
+        path.AddArc(0, 0, d, d, 180, 90);
+        path.AddArc(Width - d, 0, d, d, 270, 90);
+        path.AddArc(Width - d, Height - d, d, d, 0, 90);
+        path.AddArc(0, Height - d, d, d, 90, 90);
+        path.CloseFigure();
+        using var brush = new LinearGradientBrush(ClientRectangle,
+            Color.FromArgb(156, 124, 255), Color.FromArgb(83, 133, 255), 35f);
+        e.Graphics.FillPath(brush, path);
+        using var pen = new Pen(Color.FromArgb(220, 241, 239, 255), 2.5f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
+        float left = Width * 0.28f;
+        float right = Width * 0.72f;
+        e.Graphics.DrawLine(pen, left, Height * 0.72f, left, Height * 0.28f);
+        e.Graphics.DrawLine(pen, left, Height * 0.28f, right, Height * 0.72f);
+        e.Graphics.DrawLine(pen, right, Height * 0.72f, right, Height * 0.28f);
+    }
+}
+
+internal sealed class GateButton : Button
+{
+    private bool _hovered;
+
+    public GateButton(string text)
+    {
+        Text = text;
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        BackColor = Color.Transparent;
+        ForeColor = Color.White;
+        Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        Cursor = Cursors.Hand;
+        UseVisualStyleBackColor = false;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        MouseEnter += (_, _) => { _hovered = true; Invalidate(); };
+        MouseLeave += (_, _) => { _hovered = false; Invalidate(); };
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var path = new GraphicsPath();
+        int d = Math.Min(24, Math.Min(bounds.Width, bounds.Height));
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        Color first = _hovered ? Color.FromArgb(177, 148, 255) : Color.FromArgb(151, 120, 255);
+        Color second = _hovered ? Color.FromArgb(111, 156, 255) : Color.FromArgb(86, 132, 246);
+        using var brush = new LinearGradientBrush(bounds, first, second, 0f);
+        e.Graphics.FillPath(brush, path);
+        TextRenderer.DrawText(e.Graphics, Text, Font, bounds, ForeColor,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
+}
+```
+
+## README.md текущей версии
+```markdown
+# NOVA Launcher
+
+NOVA Launcher — самостоятельный Windows-проект на C# / .NET 10 WinForms. Интерфейс, логика и графические компоненты принадлежат этому проекту; сторонние файлы, ресурсы и исходный код Voidstrap не используются.
+
+## Beta access
+
+При каждом запуске сначала появляется собственный экран входа NOVA. Для открытия лаунчера введите beta-ключ:
+
+```text
+BETA
+```
+
+Экран входа скрывает вводимый ключ, позволяет временно показать его и выводит понятное сообщение при неверном значении. Проверка выполняется локально внутри приложения. Это лёгкий beta-gate, а не защищённая серверная авторизация: не используйте его как систему лицензирования или защиты секретных данных.
+
+## Текущие функции
+
+- запуск Roblox через штатный `roblox://` URI;
+- выбор шрифта и курсора только для окна NOVA;
+- сохранение настроек пользователя в `%AppData%\NovaRobloxLauncher\settings.json`;
+- памятка по выбору лимита FPS в меню Roblox;
+- очистка только файлов логов Roblox старше 14 дней;
+- собственный визуальный экран beta-доступа и собственные WinForms-компоненты.
+
+NOVA не внедряет DLL, не меняет память процесса, не патчит клиент Roblox и не обходит защиту. Пункт FPS — только ориентир для штатного меню игры, не FPS unlocker.
+
+## Сборка
+
+На Windows с .NET 10 SDK запустите:
+
+```bat
+BuildNOVA.bat
+```
+
+Или используйте GitHub Actions: **Actions → Build NOVA Launcher (Windows)**. Артефакт сборки — `NOVA-Launcher-win-x64`.
+```
+
+## NovaRobloxLauncher.csproj
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>NOVA Launcher</AssemblyName>
+    <RootNamespace>NovaRobloxLauncher</RootNamespace>
+  </PropertyGroup>
+</Project>
+```
+
+## Следующие задачи и ограничения
+- Эта итерация сделала собственный beta-login screen. Главный MainForm после успешного ввода по-прежнему старый экран NOVA; НЕ утверждать, что весь dashboard уже полностью передизайнен. Следующая большая задача — заново спроектировать главную панель и механику NOVA с нуля, не копируя Voidstrap.
+- Не утверждать, что программа проверена на компьютере пользователя; подтверждены build/artifact, PE format and SHA.
+- Не позиционировать локальный ключ BETA как реальную авторизацию.
+- Сохранить безопасный scope Roblox: не внедрять DLL, не патчить клиент/память, не обходить античит; FPS только памятка по штатной настройке.
+- Для дальнейших изменений исходников обновить GitHub, дождаться успешной Windows Actions сборки, скачать артефакт, заменить локальный publish EXE, обновить ZIP и handoff prompt.
