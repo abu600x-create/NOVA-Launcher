@@ -78,6 +78,7 @@ internal sealed partial class MainForm
         };
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 222));
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actionRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var launchHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
         _launchButton.Dock = DockStyle.Fill;
         launchHost.Controls.Add(_launchButton);
@@ -136,6 +137,7 @@ internal sealed partial class MainForm
         };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var refresh = MakeSecondaryButton("ПРОВЕРИТЬ", 88, 30);
         refresh.Dock = DockStyle.Fill;
         refresh.Margin = new Padding(0, 0, 4, 0);

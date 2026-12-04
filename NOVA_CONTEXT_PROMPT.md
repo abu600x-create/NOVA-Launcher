@@ -3912,6 +3912,7 @@ internal sealed partial class MainForm : Form
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var brand = new FlowLayoutPanel
         {
@@ -3946,6 +3947,7 @@ internal sealed partial class MainForm : Form
         };
         tags.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
         tags.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        tags.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tags.Controls.Add(MakePill("ORIGINAL NOVA UI", Color.FromArgb(45, 38, 78), Color.FromArgb(205, 190, 255)), 0, 0);
         tags.Controls.Add(MakePill("BETA 0.2.0", Color.FromArgb(28, 61, 58), SuccessColor), 1, 0);
 
@@ -4139,6 +4141,7 @@ internal sealed partial class MainForm
         };
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 222));
         actionRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actionRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var launchHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
         _launchButton.Dock = DockStyle.Fill;
         launchHost.Controls.Add(_launchButton);
@@ -4197,6 +4200,7 @@ internal sealed partial class MainForm
         };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var refresh = MakeSecondaryButton("ПРОВЕРИТЬ", 88, 30);
         refresh.Dock = DockStyle.Fill;
         refresh.Margin = new Padding(0, 0, 4, 0);
@@ -4557,6 +4561,7 @@ internal sealed partial class MainForm
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var textPanel = new TableLayoutPanel
         {
@@ -5866,3 +5871,14 @@ Windows Actions run #17 (`47350172114`) успешно скомпилирова�
 - Проверка по-прежнему покрывает пять основных размеров окна, четыре страницы, возврат на Home и три размера beta gate. Публикация остаётся заблокирована до успешного теста.
 
 На этой точке run #17 не создал EXE artifact. Не выдавать старую сборку за новый выпуск. Следующий коммит должен включить исправленные файлы и актуальный handoff prompt; затем проверить следующий Actions run и его artifact.
+
+# 21. ИСПРАВЛЕНИЕ ОДНОСТРОЧНЫХ TABLELAYOUTPANEL — 2026-12-04
+
+После запуска с показанными окнами beta gate прошёл все три размера, но MainForm всё ещё давал повторяющиеся переполнения. Уникальные записи журнала указывали на однострочные TableLayoutPanel без RowStyle: верхняя панель (brand/tags), запускная панель с кнопкой Roblox, нижняя строка карточки установки и строка выбора параметра внешнего вида. При отсутствии явной строки WinForms оставлял preferred height около 100 px, хотя доступная высота была 52–76 px.
+
+Добавлены RowStyles SizeType.Percent, 100 в:
+- MainForm.cs: внутренняя таблица верхней панели и таблица двух badge/pill элементов;
+- MainForm.Home.cs: строка кнопки запуска и строка кнопок проверки/сайта;
+- MainForm.Settings.cs: строка настройки с описанием и ComboBox.
+
+BetaGate width fix from section 20 is retained. UI self-test still shows forms and processes events before checking geometry. Next Actions run must confirm that MainForm no longer overflows; only then should publish run.

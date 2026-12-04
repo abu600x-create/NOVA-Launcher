@@ -86,6 +86,7 @@ internal sealed partial class MainForm
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var textPanel = new TableLayoutPanel
         {
