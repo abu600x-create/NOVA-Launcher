@@ -1576,3 +1576,18 @@ Then close and reopen this window and run this BAT again.
 Тестирование на компьютере пользователя ещё не выполнено. Скрипт обновлён, но пользователь должен скачать новую версию и запустить её. Если winget/установка заблокированы политикой Windows, вручную установить GitHub CLI с https://cli.github.com/ и запустить BAT снова.
 
 Последний пользовательский запрос: прислал сообщение об отсутствии GitHub CLI. Ассистент подготовил исправленный BAT и загрузил его в repo. Следующий ответ должен дать ссылку на скачивание нового BAT, сообщить о попытке автоустановки и дать обходной ручной вариант. Контекстный файл в конце ответа обязателен.
+
+## 15.9 ПОСЛЕДНЯЯ ПРОВЕРКА ПОСЛЕ BAT FIX — RUN 10
+
+- Последний BAT fix commit: `523a66ed9a92a623a050d59df3eef7988e4b9bac`.
+- GitHub Actions run 10: ID `47337764343`, completed, conclusion `success`. URL: https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47337764343.
+- Artifact ID: `15842685398`, name `NOVA-Launcher-win-x64`, ZIP size `51,667,918` bytes, GitHub digest `sha256:30674e7193f5c4de5de94f8b8af444f2a95f07f71281b2d5196a939a2e6951f3`.
+- Artifact downloaded and unpacked. `NOVA Launcher.exe` size `51,667,770` bytes, format `PE32+ executable for MS Windows 6.00 (GUI), x86-64`, SHA-256 `5638546752286a07631115db64044ee2b3907326bea5b7a3cc0d2c6567ca7be8`.
+- The updated BAT file is at repo root: https://github.com/abu600x-create/NOVA-Launcher/blob/main/CreateGitHubRepo.bat. It automatically attempts winget install of GitHub CLI if `gh` is missing, then browser login.
+- This does not prove execution on the user's PC. User must download/run new BAT; if installation is blocked, install GitHub CLI manually from https://cli.github.com/ and rerun.
+
+## 15.10 LAST USER MESSAGE / ASSISTANT ACTION
+
+User pasted the old BAT console output saying GitHub CLI was not installed. Assistant rewrote CreateGitHubRepo.bat so it now installs GitHub CLI automatically through winget when available, verifies the executable/path, opens web authentication, displays staged files and asks for explicit confirmation before pushing. If winget is absent or install doesn't put gh.exe on PATH, the BAT prints the manual installation link. Assistant fixed a batch delayed-expansion issue by replacing interactive remote prompts with `choice /C YN`; no force-push is used. New BAT was uploaded in commit `523a66ed9a92a623a050d59df3eef7988e4b9bac`, and the Windows Actions run 10 success + artifact verification are recorded above.
+
+Next response: give the user the new downloadable CreateGitHubRepo.bat file, state that it now tries to install GitHub CLI automatically, and give manual fallback command `winget install --id GitHub.cli -e` or https://cli.github.com/. Be explicit that the BAT has not yet been run on the user's PC. Also link this updated NOVA_CONTEXT_PROMPT.md.
