@@ -1628,3 +1628,20 @@ GitHub repo был проверен повторно:
 - Репозиторий не сломан и не изменён внешним push; его текущие файлы на месте.
 
 Важная интерпретация: если BAT запущен в распакованной ZIP-копии текущего NOVA проекта, его локальная git history не связана с удалённой историей. Не советовать нажимать `Y` и не force-push. Лучше нажать Ctrl+C и работать над текущим NOVA через уже подключённый GitHub connector. BAT предназначен прежде всего для новой отдельной папки/нового проекта с новым именем repo. Если пользователь всё же подтвердит, что это новый проект и получит ошибку — попросить полный текст ошибки.
+
+## 15.13 ПОСЛЕДНЯЯ ПРОВЕРКА И ЗАПРОС ПОЛЬЗОВАТЕЛЯ «ВСЁ ДЕЛАЙ И ДАЙ ZIP»
+
+Пользователь после предыдущей проверки написал: «все деай тода и дай ссылку на зип». Ассистент понимает это как просьбу закончить подготовку текущего NOVA проекта, собрать свежий полный архив с актуальными файлами, контекстом и проверенным EXE, а не создавать новый репозиторий: `abu600x-create/NOVA-Launcher` уже существует и подключён.
+
+Повторная проверка GitHub в текущем ходе:
+- Repo `abu600x-create/NOVA-Launcher`, public, default branch `main`, admin/push permission подтверждены.
+- В root существуют `.github/`, `.gitignore`, `BuildNOVA.bat`, `CreateGitHubRepo.bat`, `NOVA_CONTEXT_PROMPT.md`, `NovaRobloxLauncher.csproj`, `Program.cs`, `README.md`.
+- Последний коммит на момент проверки: `ae1ac7c4f6e872c5be5e46be33e2cc825a60f14e`, commit message `Record latest GitHub status check after user ran repository helper`.
+- GitHub Actions run 10 ID `47337764343` — `completed/success`, commit `523a66ed9a92a623a050d59df3eef7988e4b9bac`. Run 9 и run 8 также завершились success.
+- Artifact run 10 ID `15842685398`, size `51,667,918` bytes, digest `sha256:30674e7193f5c4de5de94f8b8af444f2a95f07f71281b2d5196a939a2e6951f3`. `NOVA Launcher.exe` size `51,667,770` bytes, PE32+ Windows GUI x86-64, SHA256 `5638546752286a07631115db64044ee2b3907326bea5b7a3cc0d2c6567ca7be8`.
+- Последняя подтверждённая загрузка файлов от пользователя через BAT не появилась: GitHub commits после BAT commit `523a66e` — только изменения/обновления контекстного файла от ассистента. Значит, ассистент не видит результата локального BAT на ПК пользователя.
+- Локальный полный ZIP следует пересобрать из текущей папки проекта, включив `.cs`, `.csproj`, `CreateGitHubRepo.bat` (обновлённый, с auto-install `gh`), `BuildNOVA.bat`, workflow, README, gitignore, полный handoff prompt и проверенный `publish/NOVA Launcher.exe`.
+
+Важно: если пользователь запускал CreateGitHubRepo.bat внутри распакованной ZIP-копии текущего NOVA, BAT не должен форсировать push в существующий repo: у локальной ZIP-копии нет его `.git` истории. Для текущего NOVA не запускать creator BAT; ассистент уже может изменять GitHub через коннектор. Если BAT используют для нового независимого проекта, выбирать новое имя репозитория.
+
+Последнее действие ассистента: проверить GitHub файлы/коммиты/Actions, подготовить свежий `NOVA-Launcher-Complete.zip`, обновить локальный handoff prompt и дать пользователю ссылку на ZIP. EXE готовый — его допустимо включить в архив, так как run 10 success и artifact был скачан и проверен.
