@@ -1645,3 +1645,22 @@ GitHub repo был проверен повторно:
 Важно: если пользователь запускал CreateGitHubRepo.bat внутри распакованной ZIP-копии текущего NOVA, BAT не должен форсировать push в существующий repo: у локальной ZIP-копии нет его `.git` истории. Для текущего NOVA не запускать creator BAT; ассистент уже может изменять GitHub через коннектор. Если BAT используют для нового независимого проекта, выбирать новое имя репозитория.
 
 Последнее действие ассистента: проверить GitHub файлы/коммиты/Actions, подготовить свежий `NOVA-Launcher-Complete.zip`, обновить локальный handoff prompt и дать пользователю ссылку на ZIP. EXE готовый — его допустимо включить в архив, так как run 10 success и artifact был скачан и проверен.
+
+## 15.14 ФИНАЛЬНЫЙ ПОЛНЫЙ ZIP-ПАКЕТ
+
+В текущем ходе создан локальный архив `/mnt/data/NOVA-Launcher-Complete.zip` (доступен пользователю как sandbox file link). Архив включает 9 актуальных файлов/компонентов:
+1. `Program.cs`
+2. `NovaRobloxLauncher.csproj`
+3. `BuildNOVA.bat`
+4. `CreateGitHubRepo.bat`
+5. `README.md`
+6. `.gitignore`
+7. `.github/workflows/build-windows.yml`
+8. `NOVA_CONTEXT_PROMPT.md` с полной историей и всеми кодами
+9. `publish/NOVA Launcher.exe` — настоящий Windows x64 single-file executable.
+
+В архиве структура начинается с каталога `NOVA-Launcher/`. Проверка ZIP прошла: все обязательные файлы присутствуют, `ZipFile.testzip()` не выявил повреждения данных. EXE SHA256: `5638546752286a07631115db64044ee2b3907326bea5b7a3cc0d2c6567ca7be8`, размер 51,667,770 bytes; он совпадает с артефактом GitHub Actions run 10, conclusion success.
+
+Скрипт `CreateGitHubRepo.bat` в архиве имеет 7,227 characters и совпадает с полным BAT-кодом в разделе 15.1 этого контекста. Он пытается установить GitHub CLI через winget, если gh отсутствует. Для уже существующего NOVA repo этот creator BAT повторно запускать не надо; GitHub подключён и ассистент может напрямую обновлять репозиторий.
+
+Последний подтверждённый кодовый build: GitHub Actions run 10 (`47337764343`) — success. Последующий коммит `b8f0c557259428e77c4baf0ffe80d8e047c890af` меняет только контекстный файл; workflow игнорирует `NOVA_CONTEXT_PROMPT.md` при автоматическом push trigger, поэтому новый EXE не пересобирался и это не требуется, поскольку `Program.cs`/проект не менялись.
