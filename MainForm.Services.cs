@@ -11,31 +11,31 @@ namespace NovaRobloxLauncher;
 
 internal sealed partial class MainForm
 {
-    private void RefreshInstallationStatus()
+    private void RefreshInstallationStatus(bool refreshStoreLookup = false)
     {
-        string? executable = FindRobloxExecutable();
-        if (executable is null)
+        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup);
+        if (target is null)
         {
-            _installStatus.Text = "Roblox Player не установлен";
+            _installStatus.Text = "Roblox - Windows не установлен";
             _installStatus.ForeColor = WarningColor;
-            _installDetails.Text = "Нажми «УСТАНОВИТЬ ROBLOX» — NOVA скачает официальный установщик с сайта Roblox.";
+            _installDetails.Text = "Нажми «УСТАНОВИТЬ ROBLOX» — NOVA установит актуальное приложение из Microsoft Store.";
             if (!_isInstalling && !_launchPending) _launchButton.Text = "УСТАНОВИТЬ ROBLOX";
             return;
         }
-
-        _installStatus.Text = "Roblox Player установлен";
-        _installStatus.ForeColor = SuccessColor;
-        try
+        if (target.IsStoreApp)
         {
-            var info = FileVersionInfo.GetVersionInfo(executable);
-            string version = string.IsNullOrWhiteSpace(info.FileVersion) ? "версия не указана" : info.FileVersion;
-            _installDetails.Text = $"Версия {version}  ·  {Path.GetFileName(Path.GetDirectoryName(executable))}";
+            _installStatus.Text = "Roblox - Windows установлен";
+            _installStatus.ForeColor = SuccessColor;
+            _installDetails.Text = "Актуальный клиент Microsoft Store. Запуск выполняется напрямую через App ID, без roblox://.";
         }
-        catch { _installDetails.Text = "RobloxPlayerBeta.exe найден. Сведения о версии недоступны."; }
+        else
+        {
+            _installStatus.Text = "Найден старый Desktop Player";
+            _installStatus.ForeColor = WarningColor;
+            _installDetails.Text = "Он ещё может запускаться напрямую. Roblox рекомендует перейти на Roblox - Windows из Microsoft Store.";
+        }
         if (!_isInstalling && !_launchPending) _launchButton.Text = "ЗАПУСТИТЬ ROBLOX";
     }
-
-    private static string? FindRobloxExecutable() => RobloxClientLauncher.FindInstalledExecutable();
 
     private void LaunchRoblox()
     {
@@ -47,14 +47,9 @@ internal sealed partial class MainForm
             _statusLabel.Text = "●  ROBLOX RUNNING";
             return;
         }
-
-        string? executable = FindRobloxExecutable();
-        if (executable is null)
-        {
-            _ = InstallRobloxAsync();
-            return;
-        }
-        StartRobloxPlayer(executable);
+        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget();
+        if (target is null) { _ = InstallRobloxAsync(); return; }
+        StartRobloxPlayer(target);
     }
 
     private async Task InstallRobloxAsync()
@@ -65,78 +60,49 @@ internal sealed partial class MainForm
         _installCancellation = new CancellationTokenSource();
         CancellationToken token = _installCancellation.Token;
         _launchButton.Enabled = false;
-        _launchButton.Text = "ПОДГОТОВКА...";
+        _launchButton.Text = "УСТАНОВКА...";
         _installProgress.Visible = true;
-        _installProgress.Style = ProgressBarStyle.Continuous;
-        _installProgress.Value = 0;
+        _installProgress.Style = ProgressBarStyle.Marquee;
         _launchFeedback.ForeColor = Color.FromArgb(224, 231, 252);
-        _launchFeedback.Text = "Подключаюсь к официальному серверу Roblox...";
-        _statusLabel.Text = "●  DOWNLOADING PLAYER";
+        _launchFeedback.Text = "Открываю Microsoft Store и устанавливаю Roblox - Windows...";
+        _statusLabel.Text = "●  INSTALLING ROBLOX";
 
         try
         {
-            var progress = new Progress<InstallerDownloadProgress>(value =>
+            var progress = new Progress<string>(line =>
             {
-                if (IsDisposed || !IsHandleCreated) return;
-                if (value.TotalBytes is > 0)
-                {
-                    _installProgress.Style = ProgressBarStyle.Continuous;
-                    _installProgress.Value = Math.Clamp(value.Percentage, 0, 100);
-                    _launchFeedback.Text = $"Скачиваю официальный установщик Roblox... {value.Percentage}%  ({FormatBytes(value.BytesReceived)} / {FormatBytes(value.TotalBytes.Value)})";
-                }
-                else
-                {
-                    _installProgress.Style = ProgressBarStyle.Marquee;
-                    _launchFeedback.Text = $"Скачиваю официальный установщик Roblox... {FormatBytes(value.BytesReceived)}";
-                }
+                if (IsDisposed || !IsHandleCreated || string.IsNullOrWhiteSpace(line)) return;
+                _launchFeedback.Text = line.Length > 120 ? line[..120] + "…" : line;
             });
+            await RobloxInstallerService.InstallCurrentStoreAppAsync(progress, token);
+            _launchFeedback.Text = "Microsoft Store запущен. Ожидаю установки Roblox - Windows...";
+            _statusLabel.Text = "●  WAITING FOR STORE APP";
 
-            string installerPath = await RobloxInstallerService.DownloadOfficialInstallerAsync(progress, token);
-            token.ThrowIfCancellationRequested();
-
-            _installProgress.Style = ProgressBarStyle.Marquee;
-            _launchFeedback.ForeColor = SuccessColor;
-            _launchFeedback.Text = "Подпись Roblox Corporation проверена. Запускаю установщик...";
-            _statusLabel.Text = "●  INSTALLER VERIFIED";
-
-            using Process installerProcess = Process.Start(new ProcessStartInfo
-            {
-                FileName = installerPath,
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(installerPath) ?? RobloxInstallerService.GetDownloadDirectory()
-            }) ?? throw new InvalidOperationException("Windows не смогла открыть установщик Roblox.");
-
-            _launchFeedback.ForeColor = Color.FromArgb(224, 231, 252);
-            _launchFeedback.Text = "Открылся официальный установщик Roblox. Заверши установку — NOVA обнаружит Player автоматически.";
-            _statusLabel.Text = "●  INSTALLING PLAYER";
-
-            DateTime deadline = DateTime.UtcNow.AddMinutes(6);
-            string? installedExecutable = null;
+            DateTime deadline = DateTime.UtcNow.AddMinutes(8);
+            DateTime nextStoreRefreshUtc = DateTime.MinValue;
+            RobloxLaunchTarget? installedTarget = null;
             while (DateTime.UtcNow < deadline)
             {
                 token.ThrowIfCancellationRequested();
-                await Task.Delay(1800, token);
-                installedExecutable = FindRobloxExecutable();
-                if (installedExecutable is not null)
-                {
-                    await Task.Delay(1800, token);
-                    installedExecutable = FindRobloxExecutable();
-                    if (installedExecutable is not null) break;
-                }
+                await Task.Delay(2000, token);
+                bool refresh = DateTime.UtcNow >= nextStoreRefreshUtc;
+                installedTarget = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup: refresh);
+                if (refresh) nextStoreRefreshUtc = DateTime.UtcNow.AddSeconds(10);
+                if (installedTarget?.IsStoreApp == true) break;
             }
 
-            if (installedExecutable is null)
+            if (installedTarget?.IsStoreApp != true)
             {
                 _launchFeedback.ForeColor = WarningColor;
-                _launchFeedback.Text = "Установщик открыт. Заверши установку и нажми «ПРОВЕРИТЬ» ещё раз.";
-                _statusLabel.Text = "●  INSTALLATION PENDING";
+                _launchFeedback.Text = "Заверши установку Roblox - Windows в Microsoft Store, затем нажми «ПРОВЕРИТЬ».";
+                _statusLabel.Text = "●  STORE INSTALL PENDING";
                 return;
             }
 
-            RefreshInstallationStatus();
+            RefreshInstallationStatus(refreshStoreLookup: true);
             _launchFeedback.ForeColor = SuccessColor;
-            _launchFeedback.Text = "Roblox Player установлен. Запускаю его напрямую через NOVA...";
-            StartRobloxPlayer(installedExecutable);
+            _launchFeedback.Text = "Roblox - Windows установлен. Запускаю его напрямую через NOVA...";
+            StartRobloxPlayer(installedTarget);
         }
         catch (OperationCanceledException)
         {
@@ -152,10 +118,9 @@ internal sealed partial class MainForm
             if (!IsDisposed && !Disposing)
             {
                 _launchFeedback.ForeColor = Color.FromArgb(255, 143, 159);
-                _launchFeedback.Text = "Не удалось скачать или проверить установщик Roblox.";
+                _launchFeedback.Text = "Не удалось установить Roblox - Windows через Microsoft Store.";
                 _statusLabel.Text = "●  INSTALL ERROR";
-                MessageBox.Show(
-                    "NOVA остановила установку, потому что не смогла безопасно проверить официальный установщик Roblox.\n\n" + ex.Message,
+                MessageBox.Show("NOVA не смогла завершить установку. Microsoft Store мог запросить вход или подтверждение.\\n\\n" + ex.Message,
                     "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -169,21 +134,23 @@ internal sealed partial class MainForm
                 _installProgress.Visible = false;
                 _installProgress.Style = ProgressBarStyle.Continuous;
                 if (!_launchPending) _launchButton.Enabled = true;
-                RefreshInstallationStatus();
+                RefreshInstallationStatus(refreshStoreLookup: true);
             }
         }
     }
 
-    private void StartRobloxPlayer(string executable)
+    private void StartRobloxPlayer(RobloxLaunchTarget target)
     {
         try
         {
-            using Process process = Process.Start(RobloxClientLauncher.CreateStartInfo(executable))
+            using Process process = Process.Start(RobloxClientLauncher.CreateStartInfo(target))
                 ?? throw new InvalidOperationException("Windows не вернула процесс Roblox Player.");
             _launchPending = true;
             _launchDeadlineUtc = DateTime.UtcNow.AddSeconds(35);
             _launchFeedback.ForeColor = Color.FromArgb(221, 229, 250);
-            _launchFeedback.Text = "NOVA напрямую запускает официальный Roblox Player. Проверяю процесс...";
+            _launchFeedback.Text = target.IsStoreApp
+                ? "NOVA открыла Roblox - Windows напрямую через App ID. Проверяю процесс..."
+                : "NOVA напрямую запускает Desktop Player без URL-обработчиков. Проверяю процесс...";
             _statusLabel.Text = "●  STARTING ROBLOX";
             _launchButton.Enabled = false;
             _launchButton.Text = "ЗАПУСК...";
@@ -192,11 +159,10 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             _launchFeedback.ForeColor = Color.FromArgb(255, 150, 164);
-            _launchFeedback.Text = "Не удалось напрямую запустить RobloxPlayerBeta.exe.";
+            _launchFeedback.Text = "Не удалось напрямую запустить Roblox.";
             _statusLabel.Text = "●  LAUNCH ERROR";
             _launchButton.Enabled = true;
-            MessageBox.Show(
-                $"NOVA не смогла запустить официальный Roblox Player напрямую.\n\nФайл: {executable}\n\n{ex.Message}",
+            MessageBox.Show($"NOVA не смогла открыть Roblox напрямую.\\n\\n{target.DisplayName}\\n\\n{ex.Message}",
                 "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
@@ -231,10 +197,12 @@ internal sealed partial class MainForm
     {
         try
         {
-            Process[] processes = Process.GetProcessesByName("RobloxPlayerBeta");
-            foreach (Process process in processes)
+            foreach (string processName in new[] { "RobloxPlayerBeta", "Roblox", "Windows10Universal" })
             {
-                using (process) { if (!process.HasExited) return true; }
+                foreach (Process process in Process.GetProcessesByName(processName))
+                {
+                    using (process) { if (!process.HasExited) return true; }
+                }
             }
         }
         catch { /* Process visibility may be restricted; launch status remains unconfirmed. */ }
@@ -279,12 +247,7 @@ internal sealed partial class MainForm
 
     private void OpenRobloxInstallPage()
     {
-        try { Process.Start(new ProcessStartInfo("https://www.roblox.com/download") { UseShellExecute = true }); }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Не удалось открыть страницу установки Roblox.\n{ex.Message}", "NOVA Launcher",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        RobloxInstallerService.OpenStorePage();
     }
 
     private void ApplyAppearance()

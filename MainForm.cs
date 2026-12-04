@@ -114,7 +114,7 @@ internal sealed partial class MainForm : Form
         };
         Shown += (_, _) =>
         {
-            RefreshInstallationStatus();
+            RefreshInstallationStatus(refreshStoreLookup: true);
             if (_settings.CleanOldLogs) CleanOldRobloxLogs(showResult: false);
         };
         ApplyAppearance();

@@ -61,6 +61,15 @@ internal static class RobloxLaunchSelfTest
                 rejectedMissingExecutable = true;
             }
             Check(rejectedMissingExecutable, "Rejects a missing executable instead of falling back to a URL handler", passed, failures);
+
+            const string storeAppId = "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App";
+            ProcessStartInfo storeStartInfo = RobloxClientLauncher.CreateStartInfo(new RobloxLaunchTarget(null, storeAppId));
+            Check(storeStartInfo.FileName.EndsWith("explorer.exe", StringComparison.OrdinalIgnoreCase),
+                "Starts the Store app through Windows Explorer app activation", passed, failures);
+            Check(storeStartInfo.Arguments.Contains("shell:AppsFolder\\" + storeAppId, StringComparison.OrdinalIgnoreCase),
+                "Targets the validated Roblox Store App User Model ID", passed, failures);
+            Check(!storeStartInfo.Arguments.Contains("roblox://", StringComparison.OrdinalIgnoreCase),
+                "Store app activation does not invoke a Roblox URL handler", passed, failures);
         }
         catch (Exception ex)
         {

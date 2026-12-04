@@ -28,7 +28,6 @@ internal sealed partial class MainForm
         AddPageControl(grid, BuildNoticeCard(
             "NOVA запускает официальный Roblox Player напрямую. Она не вызывает Voidstrap, не меняет обработчики Windows и не модифицирует игровой клиент."), 4, 12);
         ShowPage(page);
-        RefreshInstallationStatus();
     }
 
     private Control BuildLaunchHero()
@@ -64,7 +63,7 @@ internal sealed partial class MainForm
         var title = MakeLabel("Время играть.", 28, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;
         var description = MakeLabel(
-            "Запускай Roblox в один клик. Если Player ещё не установлен, NOVA скачает официальный установщик и поможет установить игру.",
+            "Запускай Roblox в один клик. Если актуальное приложение ещё не установлено, NOVA откроет установку Roblox - Windows через Microsoft Store.",
             9.2f, FontStyle.Regular, Color.FromArgb(227, 233, 252));
         description.Dock = DockStyle.Fill;
         description.Padding = new Padding(0, 2, 16, 2);
@@ -147,7 +146,7 @@ internal sealed partial class MainForm
         details.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
         details.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         details.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var tag = MakeLabel("ROBLOX PLAYER  /  INSTALLATION", 7.5f, FontStyle.Bold, MutedTextColor);
+        var tag = MakeLabel("ROBLOX - WINDOWS  /  INSTALLATION", 7.5f, FontStyle.Bold, MutedTextColor);
         tag.Dock = DockStyle.Fill;
         _installStatus.Dock = DockStyle.Fill;
         _installStatus.Font = new Font("Segoe UI", 11, FontStyle.Bold);
@@ -167,8 +166,8 @@ internal sealed partial class MainForm
         var refresh = MakeSecondaryButton("ПРОВЕРИТЬ", 120, 34);
         refresh.Dock = DockStyle.Fill;
         refresh.Margin = new Padding(0, 0, 0, 5);
-        refresh.Click += (_, _) => RefreshInstallationStatus();
-        var website = MakeSecondaryButton("САЙТ ROBLOX", 120, 34);
+        refresh.Click += (_, _) => RefreshInstallationStatus(refreshStoreLookup: true);
+        var website = MakeSecondaryButton("ОБНОВИТЬ", 120, 34);
         website.Dock = DockStyle.Fill;
         website.Margin = new Padding(0, 5, 0, 0);
         website.Click += (_, _) => OpenRobloxInstallPage();

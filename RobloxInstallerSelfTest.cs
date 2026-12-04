@@ -10,34 +10,31 @@ internal static class RobloxInstallerSelfTest
     {
         var passed = new List<string>();
         var failed = new List<string>();
-        Check(RobloxInstallerService.OfficialInstallerUri.Scheme == Uri.UriSchemeHttps,
-            "Installer URL uses HTTPS", passed, failed);
-        Check(RobloxInstallerService.OfficialInstallerUri.Host == "setup.rbxcdn.com",
-            "Installer URL points to Roblox setup CDN", passed, failed);
-        Check(RobloxInstallerService.IsAllowedInstallerUri(RobloxInstallerService.OfficialInstallerUri),
-            "Official installer URL is allowed", passed, failed);
-        Check(RobloxInstallerService.IsAllowedInstallerUri(new Uri("https://setup-ak.rbxcdn.com/RobloxPlayerInstaller.exe")),
-            "Approved Roblox CDN redirect is allowed", passed, failed);
-        Check(!RobloxInstallerService.IsAllowedInstallerUri(new Uri("http://setup.rbxcdn.com/RobloxPlayerInstaller.exe")),
-            "Insecure HTTP installer URL is rejected", passed, failed);
-        Check(!RobloxInstallerService.IsAllowedInstallerUri(new Uri("https://roblox-installer.example/RobloxPlayerInstaller.exe")),
-            "Untrusted host is rejected", passed, failed);
-        Check(RobloxInstallerService.IsPlausibleInstallerSize(1024 * 1024),
-            "Plausible installer size is accepted", passed, failed);
-        Check(!RobloxInstallerService.IsPlausibleInstallerSize(1024),
-            "Tiny response is rejected", passed, failed);
-        Check(!RobloxInstallerService.IsPlausibleInstallerSize(100L * 1024 * 1024),
-            "Oversized response is rejected", passed, failed);
-        Check(Path.GetFileName(RobloxInstallerService.GetDownloadDirectory()) == "Downloads",
-            "Installer is staged inside NOVA Downloads folder", passed, failed);
+        Check(RobloxInstallerService.IsValidProductId("9PMF91N3LZ3M"),
+            "Current Roblox - Windows Store product ID is configured", passed, failed);
+        Check(!RobloxInstallerService.IsValidProductId("9NBLGGGZM6WM"),
+            "Legacy Roblox Store product ID is not selected", passed, failed);
+        Check(RobloxInstallerService.StorePageUri.Scheme == Uri.UriSchemeHttps,
+            "Microsoft Store listing uses HTTPS", passed, failed);
+        Check(RobloxInstallerService.StoreProtocolUri.Scheme == "ms-windows-store",
+            "Store activation uses the Microsoft Store protocol, not Roblox URL handlers", passed, failed);
+        Check(RobloxInstallerService.BuildWingetArguments().Contains("--source msstore", StringComparison.Ordinal),
+            "Installation uses the Microsoft Store winget source", passed, failed);
+        Check(RobloxClientLauncher.IsValidStoreAppUserModelId("ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App"),
+            "Known Roblox Store app identity is accepted", passed, failed);
+        Check(!RobloxClientLauncher.IsValidStoreAppUserModelId("SOMEOTHERAPP_123!App"),
+            "Non-Roblox Store app identity is rejected", passed, failed);
+        Check(RobloxClientLauncher.ParseStoreAppUserModelId("noise\r\nROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App\r\n")
+              == "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App",
+            "Start menu app identity can be parsed", passed, failed);
 
         string reportPath = Path.Combine(Path.GetTempPath(), "NOVA-Roblox-Installer-Test.txt");
         var report = new List<string>
         {
-            "NOVA official Roblox installer self-test",
+            "NOVA current Roblox - Windows Store installer self-test",
             $"Passed: {passed.Count}",
             $"Failures: {failed.Count}",
-            "No installer was downloaded or executed during this test.",
+            "Microsoft Store was NOT opened and no app was installed during this test.",
             ""
         };
         report.AddRange(passed.ConvertAll(item => "PASS  " + item));
