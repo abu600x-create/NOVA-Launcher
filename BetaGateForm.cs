@@ -35,7 +35,7 @@ internal sealed class BetaGateForm : Form
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1000, 640);
-        MinimumSize = new Size(900, 580);
+        MinimumSize = new Size(960, 600);
         BackColor = Color.FromArgb(8, 11, 19);
         ForeColor = Color.FromArgb(241, 244, 255);
         Font = new Font("Segoe UI", 9.5f);
