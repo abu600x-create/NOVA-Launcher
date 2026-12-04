@@ -3404,6 +3404,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Forms;
 
 namespace NovaRobloxLauncher;
@@ -4307,7 +4309,8 @@ internal static class LayoutDiagnostics
         foreach (Control child in parent.Controls)
         {
             bool horizontalOverflow = child.Left < 0 || child.Right > parent.ClientSize.Width + 1;
-            bool verticalOverflow = !parent.AutoScroll && (child.Top < 0 || child.Bottom > parent.ClientSize.Height + 1);
+            bool parentCanScrollVertically = parent is ScrollableControl scrollable && scrollable.AutoScroll;
+            bool verticalOverflow = !parentCanScrollVertically && (child.Top < 0 || child.Bottom > parent.ClientSize.Height + 1);
             if (horizontalOverflow || verticalOverflow)
             {
                 errors.Add($"{prefix}{parent.GetType().Name} -> {child.GetType().Name} bounds={child.Bounds}, parent={parent.ClientSize}");
@@ -5417,7 +5420,7 @@ internal static class UiLayoutSelfTest
 
 ### FILE: `BuildNOVA.bat`
 
-```bat
+```text
 @echo off
 setlocal
 cd /d "%~dp0"
@@ -5454,7 +5457,7 @@ pause
 
 ### FILE: `README.md`
 
-````markdown
+````text
 # NOVA Launcher 0.2.0
 
 NOVA Launcher — самостоятельный Windows launcher для Roblox на C# и .NET 10 WinForms. Интерфейс, компоненты и логика запуска создаются в рамках NOVA. Код, изображения, ресурсы и оболочка Voidstrap не используются.
@@ -5492,6 +5495,17 @@ Workflow **Build NOVA Launcher (Windows)** запускает UI layout self-tes
 NOVA передаёт запуск через штатный `roblox://` URI и проверяет, появился ли процесс Roblox. Приложение не утверждает, что может измерять внутреннюю загрузку игры. Оно не внедряет DLL, не патчит клиент, не записывает память процесса и не обходит защиту Roblox. Значение FPS в настройках — только памятка для штатного меню игры, не FPS unlocker. Очистка затрагивает исключительно файлы `*.log` старше 14 дней в папке `Roblox\logs`.
 ````
 
+Скрипт вызывает один `dotnet publish`; отдельный ручной `dotnet restore` не нужен. При первом запуске SDK может автоматически подготовить зависимости в составе `publish`.
+
+## GitHub Actions
+
+Workflow **Build NOVA Launcher (Windows)** запускает UI layout self-test, затем публикует self-contained single-file Windows x64 EXE и загружает его как артефакт `NOVA-Launcher-win-x64`.
+
+## Технические границы
+
+NOVA передаёт запуск через штатный `roblox://` URI и проверяет, появился ли процесс Roblox. Приложение не утверждает, что может измерять внутреннюю загрузку игры. Оно не внедряет DLL, не патчит клиент, не записывает память процесса и не обходит защиту Roblox. Значение FPS в настройках — только памятка для штатного меню игры, не FPS unlocker. Очистка затрагивает исключительно файлы `*.log` старше 14 дней в папке `Roblox\logs`.
+````
+
 
 ### FILE: `.gitignore`
 
@@ -5508,7 +5522,7 @@ NOVA передаёт запуск через штатный `roblox://` URI и 
 
 ### FILE: `.github/workflows/build-windows.yml`
 
-```yaml
+```text
 name: Build NOVA Launcher (Windows)
 
 on:
@@ -5570,7 +5584,7 @@ jobs:
 
 ### FILE: `CreateGitHubRepo.bat`
 
-```bat
+```text
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
@@ -5816,3 +5830,13 @@ echo ERROR: Visibility must be public or private.
 pause
 exit /b 1
 ```
+
+# 19. ИСПРАВЛЕНИЯ ПОСЛЕ ПЕРВОЙ ПРОВЕРКИ WINDOWS ACTIONS — 2026-12-04
+
+После push версии 0.2.0 commit `b20b290173e3634307a6bec92be8bbcb8a45344d` GitHub Actions run #16 (`47349483133`) запустил установку .NET 10 и UI layout self-test. Checkout и .NET setup прошли успешно; тестовый шаг остановил публикацию из-за двух compile errors:
+- `MainForm.Components.cs`: `Control` не имеет свойства `AutoScroll`. Проверку заменили на `parent is ScrollableControl scrollable && scrollable.AutoScroll`.
+- `BetaGateForm.Layout.cs`: отсутствовали `using System.Security.Cryptography;` и `using System.Text;` для SHA256, Encoding и CryptographicOperations.
+
+Эти две ошибки исправлены в локальной рабочей копии. Следующий коммит должен включить исправленные файлы и актуальный handoff prompt; после него обязателен новый run с повторным UI self-test и publish. Run #16 не создал EXE artifact, поэтому не считать 0.2.0 собранной на основании run #15.
+
+Текущая версия остаётся самостоятельным NOVA проектом: не копировать Voidstrap UI/code/assets. Безопасные ограничения запуска Roblox и очистки логов остаются прежними.

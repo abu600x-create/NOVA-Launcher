@@ -16,7 +16,8 @@ internal static class LayoutDiagnostics
         foreach (Control child in parent.Controls)
         {
             bool horizontalOverflow = child.Left < 0 || child.Right > parent.ClientSize.Width + 1;
-            bool verticalOverflow = !parent.AutoScroll && (child.Top < 0 || child.Bottom > parent.ClientSize.Height + 1);
+            bool parentCanScrollVertically = parent is ScrollableControl scrollable && scrollable.AutoScroll;
+            bool verticalOverflow = !parentCanScrollVertically && (child.Top < 0 || child.Bottom > parent.ClientSize.Height + 1);
             if (horizontalOverflow || verticalOverflow)
             {
                 errors.Add($"{prefix}{parent.GetType().Name} -> {child.GetType().Name} bounds={child.Bounds}, parent={parent.ClientSize}");
