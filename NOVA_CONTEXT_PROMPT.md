@@ -1192,7 +1192,7 @@ Workflow обновлён через commit 644d9df7f55ea9e01e4ca17543a18457899f
 
 ## 15.1 ПОЛНЫЙ КОД CreateGitHubRepo.bat
 
-Ниже — текущая версия файла из GitHub после исправления ошибки пользователя. Если старый BAT из более ранней записи отличается, этот код является актуальным.
+АКТУАЛЬНЫЙ КОД после исправления отсутствующего GitHub CLI. Именно эта версия находится в GitHub branch main.
 
 ```bat
 @echo off
@@ -1372,67 +1372,50 @@ if errorlevel 1 (
 gh repo view "%FULL_REPO%" --json name --jq .name >nul 2>&1
 if errorlevel 1 (
     echo Creating GitHub repository...
-    git remote get-url origin >nul 2>&1
-    if not errorlevel 1 (
-        echo An origin remote is already configured:
-        git remote get-url origin
-        echo The existing origin will be replaced with %TARGET_URL% only after confirmation.
-        set "CONFIRM_REMOTE="
-        set /p "CONFIRM_REMOTE=Replace origin and use the new GitHub repository? (Y/N): "
-        if /I not "%CONFIRM_REMOTE%"=="Y" (
-            echo Cancelled before repository creation/push.
-            pause
-            exit /b 0
-        )
-        git remote set-url origin "%TARGET_URL%"
-    ) else (
-        git remote add origin "%TARGET_URL%"
-    )
+    gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --description "%DESCRIPTION%"
     if errorlevel 1 (
-        echo ERROR: Could not configure the origin remote.
-        pause
-        exit /b 1
-    )
-    gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --source=. --remote=origin --push --description "%DESCRIPTION%"
-    if errorlevel 1 (
-        echo ERROR: Repository creation or first push failed.
+        echo ERROR: GitHub repository creation failed.
         echo Check the GitHub CLI message above. No force-push was attempted.
         pause
         exit /b 1
     )
 ) else (
-    echo Repository already exists. Checking origin remote...
-    git remote get-url origin >nul 2>&1
+    echo Repository already exists. It will be used.
+)
+
+git remote get-url origin >nul 2>&1
+if errorlevel 1 (
+    git remote add origin "%TARGET_URL%"
+) else (
+    git remote get-url origin | findstr /I /X /C:"%TARGET_URL%" >nul
     if errorlevel 1 (
-        git remote add origin "%TARGET_URL%"
-    ) else (
-        git remote get-url origin | findstr /I /X /C:"%TARGET_URL%" >nul
-        if errorlevel 1 (
-            echo Current origin:
-            git remote get-url origin
-            echo Target origin:  %TARGET_URL%
-            set "CONFIRM_REMOTE="
-            set /p "CONFIRM_REMOTE=Change origin to the target repository? (Y/N): "
-            if /I not "%CONFIRM_REMOTE%"=="Y" (
-                echo Cancelled. The current origin was not changed.
-                pause
-                exit /b 0
-            )
-            git remote set-url origin "%TARGET_URL%"
+        echo.
+        echo An origin remote is already configured:
+        git remote get-url origin
+        echo Target origin: %TARGET_URL%
+        choice /C YN /N /M "Replace origin with the target repository? (Y/N): "
+        if errorlevel 2 (
+            echo Cancelled. The existing remote was not changed.
+            pause
+            exit /b 0
         )
+        git remote set-url origin "%TARGET_URL%"
     )
-    if errorlevel 1 (
-        echo ERROR: Could not configure the origin remote.
-        pause
-        exit /b 1
-    )
-    git push -u origin main
-    if errorlevel 1 (
-        echo ERROR: Push failed. The remote may contain unrelated commits.
-        echo This script intentionally does not force-push or overwrite remote history.
-        pause
-        exit /b 1
-    )
+)
+if errorlevel 1 (
+    echo ERROR: Could not configure the origin remote.
+    pause
+    exit /b 1
+)
+
+echo.
+echo Pushing main branch to GitHub...
+git push -u origin main
+if errorlevel 1 (
+    echo ERROR: Push failed. The remote may contain unrelated commits.
+    echo This script intentionally does not force-push or overwrite remote history.
+    pause
+    exit /b 1
 )
 
 echo.
@@ -1572,3 +1555,24 @@ Then close and reopen this window and run this BAT again.
 - Last confirmed Windows executable before the BAT-only update: run 8, ID 47337038449, SUCCESS, artifact ID 15840274238. The BAT change does not alter Program.cs or compiled app code, but the next Actions run should still be checked.
 
 Последний пользовательский запрос: он прислал сообщение ошибки об отсутствии GitHub CLI. Следующее действие ассистента: сообщить, что BAT исправлен и теперь пробует установить gh автоматически. Дать прямую ссылку на новый BAT и обновлённый полный handoff-файл. Попросить запустить новый BAT; если winget начнёт установку, подтвердить её. Если появится новая ошибка — попросить прислать полный текст.
+
+## 15.8 ПОСЛЕДНЕЕ ИСПРАВЛЕНИЕ BAT ПО СООБЩЕНИЮ ПОЛЬЗОВАТЕЛЯ
+
+Пользователь запустил предыдущий CreateGitHubRepo.bat и получил ошибку `ERROR: GitHub CLI is not installed`, так как на компьютере отсутствовала команда gh.
+
+Новая версия загружена в GitHub коммитом `523a66ed9a92a623a050d59df3eef7988e4b9bac`.
+
+Теперь BAT:
+- проверяет Git и GitHub CLI;
+- если gh отсутствует, проверяет winget и запускает автоматическую установку `winget install --id GitHub.cli --exact --source winget --accept-package-agreements --accept-source-agreements`;
+- обновляет PATH внутри текущего BAT-процесса для стандартных мест установки GitHub CLI;
+- перепроверяет `where gh`; если CLI ещё не доступен, предлагает перезапустить терминал или открыть https://cli.github.com/;
+- запускает безопасную авторизацию через браузер `gh auth login --hostname github.com --git-protocol https --web`;
+- показывает список файлов до публикации и требует отдельное подтверждение `Y`;
+- не передаёт force-push и не перезаписывает историю удалённого репозитория.
+
+Дополнительно исправлены две проблемы Batch: подтверждение изменения remote origin переведено на `choice /C YN` (чтобы не было ошибки раннего раскрытия `%VARIABLE%` внутри скобочного блока); при создании нового репозитория сначала используется `gh repo create`, после чего отдельно настраивается origin и выполняется обычный `git push`.
+
+Тестирование на компьютере пользователя ещё не выполнено. Скрипт обновлён, но пользователь должен скачать новую версию и запустить её. Если winget/установка заблокированы политикой Windows, вручную установить GitHub CLI с https://cli.github.com/ и запустить BAT снова.
+
+Последний пользовательский запрос: прислал сообщение об отсутствии GitHub CLI. Ассистент подготовил исправленный BAT и загрузил его в repo. Следующий ответ должен дать ссылку на скачивание нового BAT, сообщить о попытке автоустановки и дать обходной ручной вариант. Контекстный файл в конце ответа обязателен.
