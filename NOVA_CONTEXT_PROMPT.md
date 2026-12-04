@@ -3425,6 +3425,9 @@ internal sealed partial class BetaGateForm
 
         void CenterCard()
         {
+            // Keep the card inside the available column on compact windows.
+            // Its content fits within 382 px, so a 395 px card retains a safe margin.
+            card.Width = Math.Min(414, Math.Max(390, host.ClientSize.Width - 16));
             card.Location = new Point(
                 Math.Max(0, (host.ClientSize.Width - card.Width) / 2),
                 Math.Max(0, (host.ClientSize.Height - card.Height) / 2));
@@ -5331,10 +5334,13 @@ internal static class UiLayoutSelfTest
         {
             using (var gate = new BetaGateForm())
             {
+                gate.Show();
+                Application.DoEvents();
                 foreach (Size size in GateClientSizes)
                 {
                     gate.ClientSize = size;
                     ForceLayout(gate);
+                    Application.DoEvents();
                     var found = new List<string>();
                     LayoutDiagnostics.Inspect(gate, $"BetaGate {size.Width}x{size.Height}: ", found);
                     if (found.Count == 0)
@@ -5346,14 +5352,18 @@ internal static class UiLayoutSelfTest
 
             using (var main = new MainForm(new AppSettings()))
             {
+                main.Show();
+                Application.DoEvents();
                 string[] pages = { "home", "appearance", "performance", "about", "home" };
                 foreach (Size size in MainWindowSizes)
                 {
                     main.Size = size;
+                    Application.DoEvents();
                     foreach (string page in pages)
                     {
                         main.NavigateForLayoutTest(page);
                         ForceLayout(main);
+                        Application.DoEvents();
                         var found = new List<string>();
                         LayoutDiagnostics.Inspect(main, $"Main {size.Width}x{size.Height} / {page}: ", found);
                         if (found.Count == 0)
@@ -5390,6 +5400,9 @@ internal static class UiLayoutSelfTest
             root.CreateControl();
 
         root.PerformLayout();
+        if (root is TableLayoutPanel table)
+            table.PerformLayout();
+
         foreach (Control child in root.Controls)
             ForceLayout(child);
     }
@@ -5840,3 +5853,16 @@ exit /b 1
 Эти две ошибки исправлены в локальной рабочей копии. Следующий коммит должен включить исправленные файлы и актуальный handoff prompt; после него обязателен новый run с повторным UI self-test и publish. Run #16 не создал EXE artifact, поэтому не считать 0.2.0 собранной на основании run #15.
 
 Текущая версия остаётся самостоятельным NOVA проектом: не копировать Voidstrap UI/code/assets. Безопасные ограничения запуска Roblox и очистки логов остаются прежними.
+
+# 20. ИСПРАВЛЕНИЕ UI LAYOUT SELF-TEST И АДАПТИВНОЙ BETA-КАРТОЧКИ — 2026-12-04
+
+Windows Actions run #17 (`47350172114`) успешно скомпилировал проект, затем self-test выявил 121 overflow-отчёт. Анализ уникальных записей показал две причины:
+1. Beta gate при ClientSize 960×600 имел host шириной 411 px, тогда как фиксированная карточка была 414 px — карточка выходила за доступную область на 3 px.
+2. Остальные повторяющиеся случаи затрагивали Dock/Fill controls на top bar и карточках: тест измерял невидимые формы до завершения фактического WinForms layout, поэтому оставались временные Bounds (высота 100 px вместо высоты ячейки).
+
+Исправления:
+- BetaGateForm.Layout.cs: ширина карточки адаптируется к host: `Math.Min(414, Math.Max(390, host.ClientSize.Width - 16))`; позиция центрируется после изменения размеров.
+- UiLayoutSelfTest.cs: test показывает beta gate и MainForm, прокачивает WinForms message queue через `Application.DoEvents()` после показа/смены размера/навигации, вызывает повторный `PerformLayout()` для TableLayoutPanel.
+- Проверка по-прежнему покрывает пять основных размеров окна, четыре страницы, возврат на Home и три размера beta gate. Публикация остаётся заблокирована до успешного теста.
+
+На этой точке run #17 не создал EXE artifact. Не выдавать старую сборку за новый выпуск. Следующий коммит должен включить исправленные файлы и актуальный handoff prompt; затем проверить следующий Actions run и его artifact.

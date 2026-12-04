@@ -26,6 +26,9 @@ internal sealed partial class BetaGateForm
 
         void CenterCard()
         {
+            // Keep the card inside the available column on compact windows.
+            // Its content fits within 382 px, so a 395 px card retains a safe margin.
+            card.Width = Math.Min(414, Math.Max(390, host.ClientSize.Width - 16));
             card.Location = new Point(
                 Math.Max(0, (host.ClientSize.Width - card.Width) / 2),
                 Math.Max(0, (host.ClientSize.Height - card.Height) / 2));

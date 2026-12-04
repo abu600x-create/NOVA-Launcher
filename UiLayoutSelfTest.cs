@@ -38,10 +38,13 @@ internal static class UiLayoutSelfTest
         {
             using (var gate = new BetaGateForm())
             {
+                gate.Show();
+                Application.DoEvents();
                 foreach (Size size in GateClientSizes)
                 {
                     gate.ClientSize = size;
                     ForceLayout(gate);
+                    Application.DoEvents();
                     var found = new List<string>();
                     LayoutDiagnostics.Inspect(gate, $"BetaGate {size.Width}x{size.Height}: ", found);
                     if (found.Count == 0)
@@ -53,14 +56,18 @@ internal static class UiLayoutSelfTest
 
             using (var main = new MainForm(new AppSettings()))
             {
+                main.Show();
+                Application.DoEvents();
                 string[] pages = { "home", "appearance", "performance", "about", "home" };
                 foreach (Size size in MainWindowSizes)
                 {
                     main.Size = size;
+                    Application.DoEvents();
                     foreach (string page in pages)
                     {
                         main.NavigateForLayoutTest(page);
                         ForceLayout(main);
+                        Application.DoEvents();
                         var found = new List<string>();
                         LayoutDiagnostics.Inspect(main, $"Main {size.Width}x{size.Height} / {page}: ", found);
                         if (found.Count == 0)
@@ -97,6 +104,9 @@ internal static class UiLayoutSelfTest
             root.CreateControl();
 
         root.PerformLayout();
+        if (root is TableLayoutPanel table)
+            table.PerformLayout();
+
         foreach (Control child in root.Controls)
             ForceLayout(child);
     }
