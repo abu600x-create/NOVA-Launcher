@@ -22,6 +22,19 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Run UI layout self-tests
+        shell: pwsh
+        run: |
+          dotnet run --project ./NovaRobloxLauncher.csproj --configuration Release --no-launch-profile -- --layout-self-test
+          if ($LASTEXITCODE -ne 0) {
+            $report = Join-Path $env:TEMP 'NOVA-UI-Layout-Test.txt'
+            if (Test-Path $report) { Get-Content $report }
+            exit $LASTEXITCODE
+          }
+          $report = Join-Path $env:TEMP 'NOVA-UI-Layout-Test.txt'
+          if (!(Test-Path $report)) { throw 'UI layout self-test did not produce its report.' }
+          Get-Content $report
+
       - name: Publish single-file Windows executable
         shell: pwsh
         run: >-
