@@ -182,7 +182,7 @@ internal sealed partial class MainForm
     private void ShowPerformance()
     {
         SetActiveNavigation(_performanceNav);
-        var (page, grid) = CreatePage(5, 72, 206, 174, 130, 72);
+        var (page, grid) = CreatePage(5, 72, 206, 174, 214, 72);
         AddPageControl(grid, BuildPageHeading("Оптимизация", "Профили рендерера и качества на официальном Roblox Fast Flag allowlist."), 0, 12);
         AddPageControl(grid, BuildFpsCard(), 1, 6);
         AddPageControl(grid, BuildCleanupCard(), 1, 6, 6);

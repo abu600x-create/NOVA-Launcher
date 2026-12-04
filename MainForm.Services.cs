@@ -79,7 +79,7 @@ internal sealed partial class MainForm
             if (installedTarget is null)
             {
                 _launchFeedback.ForeColor = WarningColor;
-                _launchFeedback.Text = "Заверши установку на сайте Roblox, затем нажми «ПРОВЕРИТЬ». NOVA не использует Microsoft Store.";
+                _launchFeedback.Text = "Заверши установку на официальном сайте Roblox, затем нажми «ПРОВЕРИТЬ».";
                 _statusLabel.Text = "●  INSTALLATION PENDING";
                 return;
             }
