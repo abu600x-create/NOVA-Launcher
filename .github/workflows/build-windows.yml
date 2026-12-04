@@ -1,0 +1,41 @@
+name: Build NOVA Launcher (Windows)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish single-file Windows executable
+        shell: pwsh
+        run: >-
+          dotnet publish ./NovaRobloxLauncher.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          --output ./artifacts
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-Launcher-win-x64
+          path: ./artifacts/NOVA Launcher.exe
+          if-no-files-found: error
+          compression-level: 0
