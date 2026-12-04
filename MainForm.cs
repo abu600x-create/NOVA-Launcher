@@ -178,8 +178,8 @@ internal sealed partial class MainForm : Form
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             BackColor = Color.Transparent, Margin = Padding.Empty, Padding = Padding.Empty
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var intro = new TableLayoutPanel
