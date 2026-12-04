@@ -1175,3 +1175,267 @@ The workflow at `.github/workflows/build-windows.yml` builds a self-contained, s
 ## 14. ПОСЛЕДНЯЯ ЗАПИСЬ ДЛЯ HANDOFF
 
 Текущий ответ ассистента: пользователь сообщил, что репозиторий создан. Ассистент подтвердил repository и начал загрузку. В main успешно отправлены все шесть файлов; Program.cs затем исправлен отдельным коммитом 918c993d0598b104ab96ff31f1df78e8f4daf791. Ошибки предыдущего run 2 зафиксированы и устранены. Run 3 ожидает проверки. Не останавливайся на сообщении об ошибке: прочитай логи, внеси корректировки и добейся успешной сборки, пока это возможно.
+
+
+---
+
+# 15. НОВОЕ ТРЕБОВАНИЕ ПОЛЬЗОВАТЕЛЯ — BAT ДЛЯ GITHUB
+
+Пользователь попросил: «дай мне батник котоырй создадит репо гитхаб и ты оттуда сдеаешь».
+
+Смысл: дать готовый Windows .bat, который пользователь запускает в папке проекта. BAT проверяет Git и GitHub CLI, открывает безопасную браузерную авторизацию gh auth login --web при необходимости, показывает username, спрашивает название репозитория и public/private, отображает список файлов перед публикацией, затем создаёт репозиторий или подключается к уже существующему и отправляет commit/push. Никаких PAT/паролей в BAT нет; принудительного push нет; список файлов нужно проверить на секреты до подтверждения.
+
+ВАЖНО: для текущего проекта NOVA репозиторий уже существует и доступен: https://github.com/abu600x-create/NOVA-Launcher. Пользователь уже создал его сам, а GitHub connector имеет доступ к нему. Этот BAT — универсальный инструмент для создания/публикации репозитория из выбранной папки в будущем. При выборе имени NOVA-Launcher он обнаружит существующий repo и попробует push, а не создаст дубликат.
+
+Файл CreateGitHubRepo.bat загружен в root репозитория, commit 87e5a52d7e1b035609fc4be1011d333c3dd23192.
+Workflow обновлён через commit 644d9df7f55ea9e01e4ca17543a18457899f3a1d: push, содержащий только NOVA_CONTEXT_PROMPT.md, не запускает лишнюю Windows-сборку (paths-ignore для NOVA_CONTEXT_PROMPT.md).
+
+## 15.1 ПОЛНЫЙ КОД CreateGitHubRepo.bat
+
+```bat
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+cd /d "%~dp0"
+
+cls
+echo ================================================
+echo       GITHUB REPOSITORY CREATOR
+echo ================================================
+echo.
+echo This script works in the folder where this BAT file is located.
+echo It will create a GitHub repository or connect to an existing one,
+echo then commit and push the files in this folder.
+echo.
+
+where git >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Git is not installed.
+    echo Install Git for Windows: https://git-scm.com/download/win
+    pause
+    exit /b 1
+)
+
+where gh >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: GitHub CLI is not installed.
+    echo Install it with: winget install --id GitHub.cli -e
+    echo Then close and reopen this window and run this BAT again.
+    pause
+    exit /b 1
+)
+
+gh auth status >nul 2>&1
+if errorlevel 1 (
+    echo GitHub CLI is not signed in. Opening GitHub browser login...
+    gh auth login --hostname github.com --git-protocol https --web
+    if errorlevel 1 (
+        echo ERROR: GitHub login did not complete.
+        pause
+        exit /b 1
+    )
+)
+
+set "GH_USER="
+set "GH_ID="
+for /f "delims=" %%A in ('gh api user --jq .login') do set "GH_USER=%%A"
+for /f "delims=" %%A in ('gh api user --jq .id') do set "GH_ID=%%A"
+if not defined GH_USER (
+    echo ERROR: Could not read the signed-in GitHub username.
+    pause
+    exit /b 1
+)
+
+echo Signed in as: %GH_USER%
+echo.
+set "REPO_NAME=NOVA-Launcher"
+set /p "REPO_NAME=Repository name [NOVA-Launcher]: "
+if not defined REPO_NAME set "REPO_NAME=NOVA-Launcher"
+
+set "VISIBILITY_FLAG=--public"
+set /p "VISIBILITY=Visibility (public/private) [public]: "
+if /I "%VISIBILITY%"=="private" set "VISIBILITY_FLAG=--private"
+if /I not "%VISIBILITY%"=="" if /I not "%VISIBILITY%"=="public" if /I not "%VISIBILITY%"=="private" (
+    echo Invalid visibility. Use public or private.
+    pause
+    exit /b 1
+)
+
+set "DESCRIPTION=NOVA project repository"
+set /p "DESCRIPTION=Repository description [NOVA project repository]: "
+if not defined DESCRIPTION set "DESCRIPTION=NOVA project repository"
+
+set "FULL_REPO=%GH_USER%/%REPO_NAME%"
+echo.
+echo Target: https://github.com/%FULL_REPO%
+echo Folder: %CD%
+echo.
+
+if not exist ".git" (
+    git init -b main
+    if errorlevel 1 (
+        echo ERROR: Could not initialise Git in this folder.
+        pause
+        exit /b 1
+    )
+)
+
+git branch -M main
+if errorlevel 1 (
+    echo ERROR: Could not set the local branch to main.
+    pause
+    exit /b 1
+)
+
+for /f "delims=" %%A in ('git config user.name') do set "GIT_AUTHOR=%%A"
+if not defined GIT_AUTHOR git config user.name "%GH_USER%"
+for /f "delims=" %%A in ('git config user.email') do set "GIT_EMAIL=%%A"
+if not defined GIT_EMAIL git config user.email "%GH_ID%+%GH_USER%@users.noreply.github.com"
+
+echo Staging files in this folder...
+git add -A
+if errorlevel 1 (
+    echo ERROR: git add failed.
+    pause
+    exit /b 1
+)
+
+echo.
+echo Files that will be included in the repository:
+git status --short
+echo.
+echo IMPORTANT: Check the list above. Make sure it does not contain passwords,
+echo API tokens, private keys, .env files, or other secrets.
+set "CONFIRM_FILES="
+set /p "CONFIRM_FILES=Continue and publish these files to GitHub? (Y/N): "
+if /I not "%CONFIRM_FILES%"=="Y" (
+    echo Cancelled. No files were pushed to GitHub. Staged files remain local.
+    pause
+    exit /b 0
+)
+
+git diff --cached --quiet
+if errorlevel 1 (
+    git commit -m "Initial project commit"
+    if errorlevel 1 (
+        echo ERROR: Git commit failed.
+        pause
+        exit /b 1
+    )
+) else (
+    git rev-parse --verify HEAD >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: There are no files to commit. Add project files and try again.
+        pause
+        exit /b 1
+    )
+)
+
+gh repo view "%FULL_REPO%" --json name --jq .name >nul 2>&1
+if errorlevel 1 (
+    echo Creating a new GitHub repository...
+    gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --source=. --remote=origin --push --description "%DESCRIPTION%"
+    if errorlevel 1 (
+        echo ERROR: GitHub repository creation or first push failed.
+        echo Check the GitHub CLI message above. No force-push was attempted.
+        pause
+        exit /b 1
+    )
+) else (
+    echo Repository already exists. Connecting this folder and pushing to it...
+    git remote get-url origin >nul 2>&1
+    if errorlevel 1 (
+        git remote add origin "https://github.com/%FULL_REPO%.git"
+    ) else (
+        git remote set-url origin "https://github.com/%FULL_REPO%.git"
+    )
+    if errorlevel 1 (
+        echo ERROR: Could not configure the origin remote.
+        pause
+        exit /b 1
+    )
+    git push -u origin main
+    if errorlevel 1 (
+        echo ERROR: Push failed. The remote may contain unrelated commits.
+        echo This script intentionally does not force-push or overwrite remote history.
+        pause
+        exit /b 1
+    )
+)
+
+echo.
+echo ================================================
+echo SUCCESS! Repository is ready:
+echo https://github.com/%FULL_REPO%
+echo ================================================
+echo.
+echo Send this repository URL in ChatGPT. If the repository is public,
+echo or the connected GitHub account has access, the assistant can inspect it.
+echo.
+pause
+exit /b 0
+```
+
+## 15.2 ТЕКУЩАЯ ВЕРСИЯ GITHUB WORKFLOW
+
+Файл .github/workflows/build-windows.yml (полное содержимое):
+
+```yaml
+name: Build NOVA Launcher (Windows)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'NOVA_CONTEXT_PROMPT.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish single-file Windows executable
+        shell: pwsh
+        run: >-
+          dotnet publish ./NovaRobloxLauncher.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          --output ./artifacts
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-Launcher-win-x64
+          path: ./artifacts/NOVA Launcher.exe
+          if-no-files-found: error
+          compression-level: 0
+```
+
+## 15.3 ТЕКУЩИЙ GITHUB ACTIONS СТАТУС
+
+- Repo: https://github.com/abu600x-create/NOVA-Launcher (public).
+- CreateGitHubRepo.bat загружен в root репозитория.
+- Workflow исключает handoff-only изменения из триггера сборки.
+- Run 7: ID 47337007327, commit 87e5a52d7e1b035609fc4be1011d333c3dd23192; при последней проверке in_progress.
+- Run 8: ID 47337038449, commit 644d9df7f55ea9e01e4ca17543a18457899f3a1d; при последней проверке in_progress.
+- Последняя подтверждённая сборка приложения до этих helper-only изменений: run 6 ID 47336276280, success, artifact ID 15841807772. EXE скачан и проверен как PE32+ Windows GUI x86-64.
+- Следующий ИИ должен перепроверить run 7/8 и при необходимости скачать последний artifact. Не утверждать что эти запуски успешны, пока не проверены.
+
+## 15.4 НОВОЕ ПРАВИЛО ДЛЯ CreateGitHubRepo.bat
+
+Положить BAT в корень локальной папки проекта и запустить. Требуются Git for Windows и GitHub CLI (gh). Если gh не авторизован, скрипт запускает интерактивный web login в браузере. Пользователь видит GitHub account, вводит имя репозитория и visibility, видит staged file list и подтверждает публикацию. Скрипт создаёт репозиторий если его нет; если он уже есть — подключает origin и push-ит main. Если remote имеет несвязанные commits, обычный push завершится ошибкой, force-push не выполняется. Пользователь должен сообщить ассистенту полученный GitHub URL. Работа с private repo возможна, только если текущая GitHub-интеграция имеет доступ к нему.
+
