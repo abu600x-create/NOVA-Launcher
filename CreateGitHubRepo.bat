@@ -175,67 +175,50 @@ if errorlevel 1 (
 gh repo view "%FULL_REPO%" --json name --jq .name >nul 2>&1
 if errorlevel 1 (
     echo Creating GitHub repository...
-    git remote get-url origin >nul 2>&1
-    if not errorlevel 1 (
-        echo An origin remote is already configured:
-        git remote get-url origin
-        echo The existing origin will be replaced with %TARGET_URL% only after confirmation.
-        set "CONFIRM_REMOTE="
-        set /p "CONFIRM_REMOTE=Replace origin and use the new GitHub repository? (Y/N): "
-        if /I not "%CONFIRM_REMOTE%"=="Y" (
-            echo Cancelled before repository creation/push.
-            pause
-            exit /b 0
-        )
-        git remote set-url origin "%TARGET_URL%"
-    ) else (
-        git remote add origin "%TARGET_URL%"
-    )
+    gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --description "%DESCRIPTION%"
     if errorlevel 1 (
-        echo ERROR: Could not configure the origin remote.
-        pause
-        exit /b 1
-    )
-    gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --source=. --remote=origin --push --description "%DESCRIPTION%"
-    if errorlevel 1 (
-        echo ERROR: Repository creation or first push failed.
+        echo ERROR: GitHub repository creation failed.
         echo Check the GitHub CLI message above. No force-push was attempted.
         pause
         exit /b 1
     )
 ) else (
-    echo Repository already exists. Checking origin remote...
-    git remote get-url origin >nul 2>&1
+    echo Repository already exists. It will be used.
+)
+
+git remote get-url origin >nul 2>&1
+if errorlevel 1 (
+    git remote add origin "%TARGET_URL%"
+) else (
+    git remote get-url origin | findstr /I /X /C:"%TARGET_URL%" >nul
     if errorlevel 1 (
-        git remote add origin "%TARGET_URL%"
-    ) else (
-        git remote get-url origin | findstr /I /X /C:"%TARGET_URL%" >nul
-        if errorlevel 1 (
-            echo Current origin:
-            git remote get-url origin
-            echo Target origin:  %TARGET_URL%
-            set "CONFIRM_REMOTE="
-            set /p "CONFIRM_REMOTE=Change origin to the target repository? (Y/N): "
-            if /I not "%CONFIRM_REMOTE%"=="Y" (
-                echo Cancelled. The current origin was not changed.
-                pause
-                exit /b 0
-            )
-            git remote set-url origin "%TARGET_URL%"
+        echo.
+        echo An origin remote is already configured:
+        git remote get-url origin
+        echo Target origin: %TARGET_URL%
+        choice /C YN /N /M "Replace origin with the target repository? (Y/N): "
+        if errorlevel 2 (
+            echo Cancelled. The existing remote was not changed.
+            pause
+            exit /b 0
         )
+        git remote set-url origin "%TARGET_URL%"
     )
-    if errorlevel 1 (
-        echo ERROR: Could not configure the origin remote.
-        pause
-        exit /b 1
-    )
-    git push -u origin main
-    if errorlevel 1 (
-        echo ERROR: Push failed. The remote may contain unrelated commits.
-        echo This script intentionally does not force-push or overwrite remote history.
-        pause
-        exit /b 1
-    )
+)
+if errorlevel 1 (
+    echo ERROR: Could not configure the origin remote.
+    pause
+    exit /b 1
+)
+
+echo.
+echo Pushing main branch to GitHub...
+git push -u origin main
+if errorlevel 1 (
+    echo ERROR: Push failed. The remote may contain unrelated commits.
+    echo This script intentionally does not force-push or overwrite remote history.
+    pause
+    exit /b 1
 )
 
 echo.
