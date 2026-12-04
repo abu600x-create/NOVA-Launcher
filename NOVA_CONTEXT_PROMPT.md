@@ -129,10 +129,11 @@ Workflow: Build NOVA Launcher (Windows).
   - WFO1000: свойства Radius, ColorA, ColorB, ReducedEffects компонента GradientPanel не задавали designer serialization behavior.
 - Исправления отправлены новым коммитом 918c993d0598b104ab96ff31f1df78e8f4daf791.
 - Run 3, ID 47335379354, commit 918c993d0598b104ab96ff31f1df78e8f4daf791, завершился SUCCESS. Его artifact ID 15842030367 был скачан и проверен.
-- Run 4, ID 47335551801, commit 5b04898c7035feb99593ca03432f01b6ba5d8ff1 (включает NOVA_CONTEXT_PROMPT.md), завершился SUCCESS. Artifact ID 15840768096, name NOVA-Launcher-win-x64, размер ZIP 51,667,921 bytes, GitHub digest sha256:252e36924c201a9a65588a09de11ea98effe1b3756d0b59a37a32e29ad9063dd.
-- Свежий artifact run 4 скачан и распакован. Внутри NOVA Launcher.exe, PE32+ Windows GUI x86-64, размер 51,667,768 bytes, SHA-256 95bae8fffed63bcf6e57940ff34ad840bbd3314a06832cb9b8faab2889d01d20.
+- Run 4, ID 47335551801, commit 5b04898c7035feb99593ca03432f01b6ba5d8ff1 (загрузка полного handoff-файла), завершился SUCCESS. Artifact ID 15840768096.
+- Run 5, ID 47335845344, commit 19bd150921e9ba3a0e9796f6213eb3dc63649f41 (обновлённый контекст с точным статусом сборки), завершился SUCCESS. Ссылка: https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47335845344. Artifact ID 15842071048, name NOVA-Launcher-win-x64, размер ZIP 51,667,914 bytes, GitHub digest sha256:4a8c8fb75cb7f9ea2bc5a98e3efcf008d16c3fac4afbf2c1307f1a25a42ed83e.
+- Свежий artifact run 5 скачан и распакован. Внутри NOVA Launcher.exe, формат PE32+ Windows GUI x86-64, размер 51,667,766 bytes, SHA-256 a7c532c2dd0d6f4e756daf9cfed61a41a476c691aa2e60bb763885ce6a515f75.
 
-Таким образом, сборка подтверждена успешно и EXE реально скачан и проверен.
+Сборка подтверждена успешно; EXE реально скачан и проверен.
 
 ## 6. ЧТО ИСПРАВЛЕНО В PROGRAM.CS ПОСЛЕ ПЕРВОЙ СБОРКИ
 
@@ -208,9 +209,9 @@ Workflow на windows-latest:
 
 ## 11. ЧТО СЛЕДУЕТ СДЕЛАТЬ ПРЯМО СЕЙЧАС
 
-1. Проверить наличие свежего run после следующего изменения контекста, если такой push будет сделан.
-2. Поддерживать локальный NOVA_CONTEXT_PROMPT.md и ZIP в актуальном состоянии после каждого ответа.
-3. Следующую разработку вести от текущего рабочего состояния; Windows EXE уже собран через GitHub Actions и подтверждён.
+1. Поддерживать локальный NOVA_CONTEXT_PROMPT.md и ZIP в актуальном состоянии после каждого ответа.
+2. Следующую разработку вести от текущего рабочего состояния; Run 5 успешно собрал актуальный Windows x64 EXE, artifact скачан и проверен.
+3. Следующий этап разработки: улучшить внешний вид/loader, настроить темы, курсоры и шрифты NOVA, затем расширить безопасные функции оптимизации.
 
 ## 12. ПРАВИЛО КАЖДОГО СЛЕДУЮЩЕГО ОТВЕТА
 
