@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -209,11 +210,12 @@ internal sealed class MainForm : Form
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
 
-        status = MakeLabel("●  READY", 8.5f, FontStyle.Bold, Color.FromArgb(104, 214, 165));
-        status.AutoSize = true;
-        status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-        status.Location = new Point(20, sidebar.Height - 43);
-        sidebar.Resize += (_, _) => status.Location = new Point(20, sidebar.Height - 43);
+        var statusLabel = MakeLabel("●  READY", 8.5f, FontStyle.Bold, Color.FromArgb(104, 214, 165));
+        status = statusLabel;
+        statusLabel.AutoSize = true;
+        statusLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        statusLabel.Location = new Point(20, sidebar.Height - 43);
+        sidebar.Resize += (_, _) => statusLabel.Location = new Point(20, sidebar.Height - 43);
 
         var version = MakeLabel("NOVA  •  EARLY BUILD", 8, FontStyle.Regular, MutedTextColor);
         version.AutoSize = true;
@@ -741,9 +743,16 @@ internal sealed class MainForm : Form
 
 internal sealed class GradientPanel : Panel
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int Radius { get; set; } = 18;
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Color ColorA { get; set; } = Color.FromArgb(54, 46, 112);
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Color ColorB { get; set; } = Color.FromArgb(34, 75, 135);
+
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public bool ReducedEffects { get; set; }
 
     public GradientPanel()
