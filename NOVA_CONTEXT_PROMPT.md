@@ -1591,3 +1591,17 @@ Then close and reopen this window and run this BAT again.
 User pasted the old BAT console output saying GitHub CLI was not installed. Assistant rewrote CreateGitHubRepo.bat so it now installs GitHub CLI automatically through winget when available, verifies the executable/path, opens web authentication, displays staged files and asks for explicit confirmation before pushing. If winget is absent or install doesn't put gh.exe on PATH, the BAT prints the manual installation link. Assistant fixed a batch delayed-expansion issue by replacing interactive remote prompts with `choice /C YN`; no force-push is used. New BAT was uploaded in commit `523a66ed9a92a623a050d59df3eef7988e4b9bac`, and the Windows Actions run 10 success + artifact verification are recorded above.
 
 Next response: give the user the new downloadable CreateGitHubRepo.bat file, state that it now tries to install GitHub CLI automatically, and give manual fallback command `winget install --id GitHub.cli -e` or https://cli.github.com/. Be explicit that the BAT has not yet been run on the user's PC. Also link this updated NOVA_CONTEXT_PROMPT.md.
+
+## 15.11 ПОСЛЕДНИЙ ВОПРОС ПОЛЬЗОВАТЕЛЯ — ПОДСКАЗКА К ПОЛЮ REPOSITORY NAME
+
+Пользователь прислал строку приглашения из BAT:
+
+```text
+Repository name [NOVA-Launcher]:
+```
+
+Ассистент объяснил: нажать Enter, чтобы принять имя по умолчанию `NOVA-Launcher`. На следующем запросе visibility нажать Enter, чтобы оставить `public`; описание также можно оставить по умолчанию нажатием Enter. Перед вводом `Y` нужно проверить staged file list на `.env`, пароли, API-токены, приватные ключи и прочие секреты.
+
+Важный контекст: репозиторий `abu600x-create/NOVA-Launcher` уже существует. BAT должен обнаружить его через `gh repo view`, использовать как существующий repo, настроить `origin` при необходимости (после подтверждения, если он отличается), затем сделать обычный `git push -u origin main`. Он не создаёт дубликат. Если push сообщит о несвязанной удалённой истории, не использовать force-push; остановиться и разобрать конфликт.
+
+Текущий ответ ассистента: нажать Enter на `Repository name [NOVA-Launcher]:`, затем Enter для public и описания, проверить файлы и подтвердить `Y`.
