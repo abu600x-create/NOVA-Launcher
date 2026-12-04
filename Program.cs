@@ -16,6 +16,9 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        using var betaGate = new BetaGateForm();
+        if (betaGate.ShowDialog() != DialogResult.OK)
+            return;
         Application.Run(new MainForm(AppSettings.Load()));
     }
 }
