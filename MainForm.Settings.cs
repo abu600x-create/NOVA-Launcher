@@ -409,7 +409,7 @@ internal sealed partial class MainForm
             ReducedEffects = _settings.ReduceLauncherEffects
         };
         var identityStack = CreateVerticalStack(30, 54, -1);
-        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.5.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
+        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.6.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Создано самостоятельно.", 22, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;
@@ -493,23 +493,43 @@ internal sealed partial class MainForm
     private void ShowPage(Control page)
     {
         _pageHost.SuspendLayout();
-        foreach (Control oldPage in _pageHost.Controls.Cast<Control>().ToArray())
+        try
         {
-            // These controls are shared across Home page rebuilds. Detach them
-            // before disposing the previous page so navigation cannot leave
-            // the launch button or status labels in a disposed state.
-            _launchButton.Parent?.Controls.Remove(_launchButton);
-            _installStatus.Parent?.Controls.Remove(_installStatus);
-            _installDetails.Parent?.Controls.Remove(_installDetails);
-            _launchFeedback.Parent?.Controls.Remove(_launchFeedback);
-            _installProgress.Parent?.Controls.Remove(_installProgress);
+            foreach (Control oldPage in _pageHost.Controls.Cast<Control>().ToArray())
+            {
+                // Shared launch/status controls must survive page disposal, but a
+                // newly built dashboard may already have re-parented them. Detach
+                // only when the old page is still their actual owner.
+                DetachSharedControlIfOwnedBy(oldPage, _launchButton);
+                DetachSharedControlIfOwnedBy(oldPage, _installStatus);
+                DetachSharedControlIfOwnedBy(oldPage, _installDetails);
+                DetachSharedControlIfOwnedBy(oldPage, _launchFeedback);
+                DetachSharedControlIfOwnedBy(oldPage, _installProgress);
 
-            _pageHost.Controls.Remove(oldPage);
-            oldPage.Dispose();
+                _pageHost.Controls.Remove(oldPage);
+                oldPage.Dispose();
+            }
+
+            _pageHost.Controls.Add(page);
         }
-        _pageHost.Controls.Add(page);
-        _pageHost.ResumeLayout(true);
+        finally
+        {
+            _pageHost.ResumeLayout(true);
+        }
+
         ApplyAppearance();
+    }
+
+    private static void DetachSharedControlIfOwnedBy(Control page, Control sharedControl)
+    {
+        for (Control? current = sharedControl.Parent; current is not null; current = current.Parent)
+        {
+            if (!ReferenceEquals(current, page))
+                continue;
+
+            sharedControl.Parent?.Controls.Remove(sharedControl);
+            return;
+        }
     }
 
     private static NovaCard CreateStandardCard() => new()

@@ -206,8 +206,8 @@ internal sealed partial class MainForm : Form
         assistantButton.Margin = new Padding(6, 0, 0, 0);
         assistantButton.Click += (_, _) => ShowAssistantOverlay();
         right.Controls.Add(assistantButton);
-        right.Controls.Add(MakePill("BETA 0.5.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
-        right.Controls.Add(MakePill("●  NOVA ONLINE", Color.FromArgb(24, 55, 49), SuccessColor));
+        right.Controls.Add(MakePill("BETA 0.6.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
+        right.Controls.Add(MakePill("●  LAUNCHER READY", Color.FromArgb(24, 55, 49), SuccessColor));
         layout.Controls.Add(intro, 0, 0);
         layout.Controls.Add(right, 1, 0);
         bar.Controls.Add(layout);
@@ -300,7 +300,7 @@ internal sealed partial class MainForm : Form
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
         status = MakeLabel("●  READY", 8, FontStyle.Bold, SuccessColor);
         status.Dock = DockStyle.Fill;
-        var footerText = MakeLabel("NOVA DESKTOP  /  0.4.0", 6.8f, FontStyle.Bold, MutedTextColor);
+        var footerText = MakeLabel("NOVA DESKTOP  /  0.6.0", 6.8f, FontStyle.Bold, MutedTextColor);
         footerText.Dock = DockStyle.Fill;
         footerLayout.Controls.Add(status, 0, 0);
         footerLayout.Controls.Add(footerText, 0, 1);
@@ -336,8 +336,32 @@ internal sealed partial class MainForm : Form
             bool selected = button == active;
             button.BackColor = selected ? Color.FromArgb(48, 39, 82) : Color.Transparent;
             button.ForeColor = selected ? Color.White : MutedTextColor;
-            button.FlatAppearance.MouseOverBackColor = selected ? Color.FromArgb(56, 45, 98) : SurfaceHoverColor;
+            button.FlatAppearance.BorderColor = AccentColor;
+            button.FlatAppearance.BorderSize = selected ? 1 : 0;
+            button.FlatAppearance.MouseOverBackColor = selected
+                ? Color.FromArgb(56, 45, 98)
+                : SurfaceHoverColor;
         }
+    }
+
+    internal bool DashboardSharedControlsAvailable =>
+        IsInPageHost(_launchButton) &&
+        IsInPageHost(_installStatus) &&
+        IsInPageHost(_installDetails) &&
+        IsInPageHost(_launchFeedback) &&
+        IsInPageHost(_installProgress);
+
+    private bool IsInPageHost(Control control)
+    {
+        if (control.IsDisposed) return false;
+
+        for (Control? current = control; current is not null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, _pageHost))
+                return true;
+        }
+
+        return false;
     }
 
     internal void NavigateForLayoutTest(string page)

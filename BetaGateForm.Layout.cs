@@ -121,7 +121,7 @@ internal sealed partial class BetaGateForm
         var footerLeft = MakeLabel("NOVA LABS", 7.5f, FontStyle.Bold, Color.FromArgb(115, 131, 158));
         footerLeft.Location = new Point(35, 424);
         footerLeft.AutoSize = true;
-        var footerRight = MakeLabel("BUILD 0.5.0  /  BETA", 7.5f, FontStyle.Bold, Color.FromArgb(115, 131, 158));
+        var footerRight = MakeLabel("BUILD 0.6.0  /  BETA", 7.5f, FontStyle.Bold, Color.FromArgb(115, 131, 158));
         footerRight.Location = new Point(244, 424);
         footerRight.AutoSize = true;
 

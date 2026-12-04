@@ -66,7 +66,7 @@ internal static class UiLayoutSelfTest
             {
                 main.Show();
                 Application.DoEvents();
-                string[] pages = { "home", "appearance", "performance", "about", "home" };
+                string[] pages = { "home", "appearance", "home", "performance", "home", "about", "home" };
                 foreach (Size size in MainWindowSizes)
                 {
                     main.Size = size;
@@ -76,6 +76,14 @@ internal static class UiLayoutSelfTest
                         main.NavigateForLayoutTest(page);
                         ForceLayout(main);
                         Application.DoEvents();
+                        if (page == "home")
+                        {
+                            if (main.DashboardSharedControlsAvailable)
+                                passed.Add($"Dashboard launch controls after navigation at {size.Width}x{size.Height}");
+                            else
+                                failures.Add($"Dashboard launch button or installation status controls were lost after navigation at {size.Width}x{size.Height}.");
+                        }
+
                         var found = new List<string>();
                         LayoutDiagnostics.Inspect(main, $"Main {size.Width}x{size.Height} / {page}: ", found);
                         if (found.Count == 0)

@@ -10,7 +10,7 @@ internal sealed partial class MainForm
     {
         SetActiveNavigation(_homeNav);
         var (page, grid) = CreatePage(5, 76, 304, 156, 142, 72);
-        AddPageControl(grid, BuildPageHeading("Добро пожаловать в NOVA", "Твой игровой центр. Без чужих лаунчеров и лишних действий."), 0, 12);
+        AddPageControl(grid, BuildPageHeading("Твой игровой центр", "Запуск Roblox, быстрые переходы и настройки NOVA — в одном месте."), 0, 12);
         AddPageControl(grid, BuildLaunchHero(), 1, 12);
         AddPageControl(grid, BuildInstallCard(), 2, 12);
 
@@ -21,9 +21,9 @@ internal sealed partial class MainForm
         };
         for (int i = 0; i < 3; i++) featureRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333f));
         featureRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        featureRow.Controls.Add(BuildFeatureTile("01", "ВНЕШНИЙ ВИД", "Темы, шрифты и курсор NOVA.", ShowAppearance, Color.FromArgb(153, 126, 255)), 0, 0);
-        featureRow.Controls.Add(BuildFeatureTile("02", "ОПТИМИЗАЦИЯ", "Полезные и безопасные инструменты.", ShowPerformance, Color.FromArgb(93, 206, 173)), 1, 0);
-        featureRow.Controls.Add(BuildFeatureTile("03", "СВОЙ ПРОЕКТ", "Независимый интерфейс NOVA.", ShowAbout, Color.FromArgb(100, 177, 255)), 2, 0);
+        featureRow.Controls.Add(BuildFeatureTile("01", "ВНЕШНИЙ ВИД", "Шрифт, курсор и стиль интерфейса NOVA.", ShowAppearance, Color.FromArgb(153, 126, 255)), 0, 0);
+        featureRow.Controls.Add(BuildFeatureTile("02", "ОПТИМИЗАЦИЯ", "Графический профиль и обслуживание Roblox.", ShowPerformance, Color.FromArgb(93, 206, 173)), 1, 0);
+        featureRow.Controls.Add(BuildFeatureTile("03", "О ПРОЕКТЕ", "Версия, возможности и ограничения NOVA.", ShowAbout, Color.FromArgb(100, 177, 255)), 2, 0);
         AddPageControl(grid, featureRow, 3, 12);
         AddPageControl(grid, BuildNoticeCard(
             "NOVA самостоятельно находит RobloxPlayerBeta.exe и запускает Desktop Player напрямую. Microsoft Store и Voidstrap не используются."), 4, 12);
@@ -58,12 +58,12 @@ internal sealed partial class MainForm
         copy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         copy.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         copy.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        var eyebrow = MakeLabel("NOVA  /  YOUR GAME HUB", 8, FontStyle.Bold, Color.FromArgb(208, 197, 255));
+        var eyebrow = MakeLabel("NOVA  /  GAME CONTROL CENTER", 8, FontStyle.Bold, Color.FromArgb(208, 197, 255));
         eyebrow.Dock = DockStyle.Fill;
-        var title = MakeLabel("Время играть.", 28, FontStyle.Bold, Color.White);
+        var title = MakeLabel("Время запускать игру.", 26, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;
         var description = MakeLabel(
-            "Запускай Roblox Desktop Player напрямую. Если клиента нет, NOVA откроет официальный сайт Roblox для установки.",
+            "Запусти официальный Roblox Desktop Player напрямую. Если клиент не установлен, NOVA поможет открыть страницу установки Roblox.",
             9.2f, FontStyle.Regular, Color.FromArgb(227, 233, 252));
         description.Dock = DockStyle.Fill;
         description.Padding = new Padding(0, 2, 16, 2);
