@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -55,6 +56,20 @@ internal sealed partial class MainForm : Form
     private bool _launchPending;
     private bool _isInstalling;
     private CancellationTokenSource? _installCancellation;
+    private AssistantOverlayForm? _assistantOverlay;
+    private bool _assistantHotkeyRegistered;
+
+    private const int AssistantHotkeyId = 0x4E4F;
+    private const int WmHotkey = 0x0312;
+    private const uint ModControl = 0x0002;
+    private const uint ModShift = 0x0004;
+    private const uint VkSpace = 0x20;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
 
     public MainForm(AppSettings settings)
     {
@@ -108,6 +123,8 @@ internal sealed partial class MainForm : Form
         FormClosing += (_, _) =>
         {
             _installCancellation?.Cancel();
+            _assistantOverlay?.Close();
+            _assistantOverlay = null;
             _launchTimer.Stop();
             _launchTimer.Dispose();
             _settings.Save();
@@ -119,6 +136,34 @@ internal sealed partial class MainForm : Form
         };
         ApplyAppearance();
         ShowDashboard();
+    }
+
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        _assistantHotkeyRegistered = RegisterHotKey(
+            Handle, AssistantHotkeyId, ModControl | ModShift, VkSpace);
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (_assistantHotkeyRegistered)
+        {
+            UnregisterHotKey(Handle, AssistantHotkeyId);
+            _assistantHotkeyRegistered = false;
+        }
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message message)
+    {
+        if (message.Msg == WmHotkey && message.WParam.ToInt32() == AssistantHotkeyId)
+        {
+            ToggleAssistantOverlay();
+            return;
+        }
+        base.WndProc(ref message);
     }
 
     private Panel BuildTopBar()
@@ -133,8 +178,8 @@ internal sealed partial class MainForm : Form
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             BackColor = Color.Transparent, Margin = Padding.Empty, Padding = Padding.Empty
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         var intro = new TableLayoutPanel
@@ -157,7 +202,11 @@ internal sealed partial class MainForm : Form
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false,
             BackColor = Color.Transparent, Padding = new Padding(0, 22, 0, 18), Margin = Padding.Empty
         };
-        right.Controls.Add(MakePill("BETA 0.3.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
+        var assistantButton = MakeSecondaryButton("NOVA AI  ↗", 104, 30);
+        assistantButton.Margin = new Padding(6, 0, 0, 0);
+        assistantButton.Click += (_, _) => ShowAssistantOverlay();
+        right.Controls.Add(assistantButton);
+        right.Controls.Add(MakePill("BETA 0.4.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
         right.Controls.Add(MakePill("●  NOVA ONLINE", Color.FromArgb(24, 55, 49), SuccessColor));
         layout.Controls.Add(intro, 0, 0);
         layout.Controls.Add(right, 1, 0);
@@ -251,7 +300,7 @@ internal sealed partial class MainForm : Form
         footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
         status = MakeLabel("●  READY", 8, FontStyle.Bold, SuccessColor);
         status.Dock = DockStyle.Fill;
-        var footerText = MakeLabel("NOVA DESKTOP  /  0.3.0", 6.8f, FontStyle.Bold, MutedTextColor);
+        var footerText = MakeLabel("NOVA DESKTOP  /  0.4.0", 6.8f, FontStyle.Bold, MutedTextColor);
         footerText.Dock = DockStyle.Fill;
         footerLayout.Controls.Add(status, 0, 0);
         footerLayout.Controls.Add(footerText, 0, 1);

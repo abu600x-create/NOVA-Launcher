@@ -31,6 +31,12 @@ internal static class Program
             return;
         }
 
+        if (args.Any(argument => string.Equals(argument, "--assistant-self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = AssistantSelfTest.Run();
+            return;
+        }
+
         using (var splash = new SplashForm())
             splash.ShowDialog();
 
@@ -49,6 +55,7 @@ internal sealed class AppSettings
     public int FpsHint { get; set; } = 144;
     public bool ReduceLauncherEffects { get; set; }
     public bool CleanOldLogs { get; set; }
+    public bool WinterThemeEnabled { get; set; }
 
     private static string SettingsDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

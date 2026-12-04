@@ -71,7 +71,7 @@ internal static class AuthenticodeVerifier
             data.FileInfo = fileInfoPointer;
 
             if (WinVerifyTrust(IntPtr.Zero, GenericVerifyV2, ref data) != 0) return false;
-            using X509Certificate certificate = X509Certificate.CreateFromSignedFile(filePath);
+            using X509Certificate2 certificate = X509CertificateLoader.LoadCertificateFromFile(filePath);
             signer = certificate.GetNameInfo(X509NameType.SimpleName, false);
             return signer.Contains("Roblox", StringComparison.OrdinalIgnoreCase)
                 && signer.Contains("Corporation", StringComparison.OrdinalIgnoreCase);

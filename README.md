@@ -1,40 +1,42 @@
-# NOVA Launcher 0.3.0
+# NOVA Launcher 0.4.0
 
-NOVA Launcher — самостоятельный Windows launcher для Roblox на C# / .NET 10 WinForms. Интерфейс, графика, бренд, компоненты и логика запуска принадлежат NOVA. Код, изображения и оболочка Voidstrap не используются.
+NOVA is an independently developed Roblox launcher and companion app. Its UI, launcher logic, icon, overlay and winter theme are original NOVA work. No Voidstrap source code, assets or UI are included.
 
-## Что нового в 0.3.0
+## 0.4.0
 
-- Фирменный NOVA `.ico` для EXE и окна программы, а также splash-screen с логотипом до beta-входа.
-- Полностью переработанная навигация и стартовая панель: отдельная боковая панель, статус клиента, большой launch hero и компактные карточки функций.
-- Если Roblox - Windows отсутствует, кнопка запуска выполняет `winget install` из официального источника Microsoft Store по Product ID актуального приложения. Если winget отсутствует или не завершает установку, NOVA открывает официальную страницу Microsoft Store.
-- NOVA обнаруживает Store App ID через список установленных приложений Windows и открывает приложение напрямую через `explorer.exe shell:AppsFolder\\...`; `roblox://` и Roblox URL-обработчики не используются.
-- Старый Win32 `RobloxPlayerBeta.exe` поддерживается как совместимый fallback, но при его обнаружении NOVA рекомендует обновиться до текущего Roblox - Windows. NOVA не вызывает Voidstrap, не меняет Registry и не удаляет другие программы.
-- Настройки шрифта и курсора улучшают только интерфейс NOVA. Внешний launcher не может безопасно заменить игровые шрифты или курсор внутри публичного Roblox-клиента.
+- Original NOVA launcher shell, app icon and startup splash.
+- Direct activation of the current Roblox - Windows Store app by its validated App User Model ID; legacy desktop Player remains a fallback. No `roblox://` launch and no Voidstrap handler.
+- Roblox installation initiated through the Microsoft Store winget source.
+- NOVA AI floating companion window. Toggle it with the top-bar button or `Ctrl+Shift+Space`. It can stay above the game window in windowed/borderless mode.
+- AI uses OpenAI's Responses API and the `gpt-6-luna` model. A user-provided API key is stored using Windows DPAPI for the current Windows user. API calls are billed separately by OpenAI.
+- NOVA Frost/Aurora theme is applied to the NOVA companion overlay. The helper sends only text the user types; it does not capture the Roblox screen, inspect the game process or modify Roblox.
+- Fonts and cursor selections continue to personalize NOVA itself.
+- Added a shortcut to open Roblox and configure Roblox's own App Themes in Device preferences.
 
-## Первый запуск
+## Roblox compatibility and safety
 
-При старте появляется фирменный NOVA splash-screen и затем экран beta-доступа. Тестовый локальный ключ: `BETA` (заглавными буквами). Это не серверная авторизация или лицензирование.
+Roblox's current policy prohibits modified Roblox clients and software that changes how the Roblox app works. NOVA therefore does not replace Roblox assets, fonts, cursors, DLLs or executable files and does not inject code into the client. This avoids tampering with the official app.
 
-На стартовой панели нажми **УСТАНОВИТЬ ROBLOX**, если актуальное приложение отсутствует. NOVA попросит Microsoft Store установить приложение **Roblox - Windows**. В зависимости от настроек Windows Store может запросить вход или подтверждение. После установки NOVA обнаружит App ID и сможет открыть приложение напрямую.
+The current Roblox - Windows app supports curated App Themes for eligible Roblox Plus subscribers. Open Roblox > Settings > Device preferences > App Themes to choose an official theme if available on the account. NOVA Frost affects the NOVA overlay, not the Roblox menu.
 
-## Сборка
+NOVA AI does not view the game screen or extract game content. Send only text you choose to type. Never paste Roblox passwords, cookies or session tokens into the assistant.
 
-На Windows с .NET 10 SDK запусти:
+## Configure NOVA AI
 
-```bat
-BuildNOVA.bat
-```
+1. Open NOVA and click **NOVA AI** or press `Ctrl+Shift+Space`.
+2. Click the gear button.
+3. Paste your own OpenAI API key.
+4. The key is encrypted with Windows DPAPI and saved under your Windows user profile.
 
-Скрипт выполняет один `dotnet publish`; отдельный ручной `dotnet restore` не нужен. При первой сборке SDK может автоматически подготовить зависимости внутри publish.
+OpenAI API usage has separate billing from a ChatGPT subscription. A key is not included with NOVA.
 
-## GitHub Actions
+## Build
 
-Workflow **Build NOVA Launcher (Windows)** запускает UI layout self-test, direct-launch self-test и Store product/identity self-test. Проверка не устанавливает Roblox в CI.
+On Windows with the .NET 10 SDK, run `BuildNOVA.bat`. GitHub Actions executes layout, launch, installer and assistant serialization tests before publishing a self-contained win-x64 EXE.
 
-## Ограничения
+## Project rules
 
-- Внешний лаунчер не может безопасно заменить игровые шрифты/курсоры публичного Roblox-клиента. Эти настройки относятся к интерфейсу NOVA.
-- Roblox - Windows открывается как установленное Store-приложение. NOVA не внедряется в клиент и не выбирает игровой опыт за пользователя.
-- Старый desktop Player запускается напрямую только как совместимый fallback.
-- Beta-ключ локальный и не является защитой лицензии.
-- NOVA не внедряет DLL, не патчит клиент и не обходит защиту Roblox.
+- Do not use any Voidstrap code, assets or visual resources.
+- Do not modify the Roblox client or interfere with anti-cheat.
+- Do not restore the `roblox://` launch path.
+- Keep credentials out of source control and plain-text settings.

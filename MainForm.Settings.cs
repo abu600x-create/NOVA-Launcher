@@ -14,7 +14,7 @@ internal sealed partial class MainForm
     private void ShowAppearance()
     {
         SetActiveNavigation(_appearanceNav);
-        var (page, grid) = CreatePage(4, 72, 236, 112, 78);
+        var (page, grid) = CreatePage(5, 72, 236, 112, 78, 70);
         AddPageControl(grid, BuildPageHeading("Внешний вид", "Настрой интерфейс NOVA: типографику, курсор и визуальный стиль."), 0, 12);
 
         var card = new NovaCard
@@ -71,7 +71,22 @@ internal sealed partial class MainForm
 
         AddPageControl(grid, card, 1, 12);
         AddPageControl(grid, BuildPreviewCard(), 2, 12);
-        AddPageControl(grid, BuildNoticeCard("Важно: эти параметры меняют только NOVA. Roblox Player рисует собственные шрифты и игровой курсор; у внешнего лаунчера нет поддерживаемого способа заменить их без вмешательства в клиент. NOVA не будет патчить файлы или внедрять код в игру."), 3, 12);
+        AddPageControl(grid, BuildNoticeCard("Эти настройки персонализируют NOVA. Roblox не поддерживает замену игровых шрифтов и курсоров внешним лаунчером; NOVA не патчит клиент и не внедряется в игру."), 3, 12);
+
+        var themeCard = new NovaCard
+        {
+            Dock = DockStyle.Fill, Margin = new Padding(8), Padding = new Padding(14, 8, 14, 8),
+            FillColor = SurfaceColor, BorderColor = BorderColor, Radius = 14
+        };
+        var themeText = MakeLabel("APP THEMES  /  Официальные темы внутри Roblox", 8.5f, FontStyle.Bold, MainTextColor);
+        themeText.Dock = DockStyle.Fill;
+        var officialThemes = MakeSecondaryButton("ОТКРЫТЬ ТЕМЫ ROBLOX", 210, 36);
+        officialThemes.Dock = DockStyle.Right;
+        officialThemes.Margin = new Padding(8);
+        officialThemes.Click += (_, _) => OpenRobloxThemeSettings();
+        themeCard.Controls.Add(themeText);
+        themeCard.Controls.Add(officialThemes);
+        AddPageControl(grid, themeCard, 4, 12);
         ShowPage(page);
         ApplyAppearance();
     }
@@ -301,7 +316,7 @@ internal sealed partial class MainForm
             ReducedEffects = _settings.ReduceLauncherEffects
         };
         var identityStack = CreateVerticalStack(30, 54, -1);
-        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.3.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
+        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.4.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Создано самостоятельно.", 22, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;

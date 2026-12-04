@@ -250,6 +250,51 @@ internal sealed partial class MainForm
         RobloxInstallerService.OpenStorePage();
     }
 
+
+    private void ShowAssistantOverlay()
+    {
+        if (_assistantOverlay is null || _assistantOverlay.IsDisposed)
+        {
+            _assistantOverlay = new AssistantOverlayForm(_settings);
+            _assistantOverlay.FormClosed += (_, _) => _assistantOverlay = null;
+        }
+        _assistantOverlay.ShowForGame();
+    }
+
+    private void ToggleAssistantOverlay()
+    {
+        if (_assistantOverlay is { Visible: true })
+        {
+            _assistantOverlay.Hide();
+            return;
+        }
+        ShowAssistantOverlay();
+    }
+
+    private void OpenRobloxThemeSettings()
+    {
+        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup: true);
+        if (target is null)
+        {
+            MessageBox.Show("Сначала установи Roblox - Windows через главную страницу NOVA.",
+                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            Process.Start(RobloxClientLauncher.CreateStartInfo(target));
+            MessageBox.Show(
+                "В Roblox открой More (…) → Settings → Device preferences → App Themes.\n\nНабор App Themes формируется самим Roblox и может зависеть от подписки Roblox Plus. NOVA не заменяет и не патчит меню игры.",
+                "Официальные темы Roblox", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось открыть Roblox.\n" + ex.Message,
+                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
     private void ApplyAppearance()
     {
         string family = FontFamilyExists(_settings.FontFamily) ? _settings.FontFamily : "Segoe UI";
