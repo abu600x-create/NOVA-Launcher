@@ -3032,3 +3032,54 @@ BuildNOVA.bat
 - Не позиционировать локальный ключ BETA как реальную авторизацию.
 - Сохранить безопасный scope Roblox: не внедрять DLL, не патчить клиент/память, не обходить античит; FPS только памятка по штатной настройке.
 - Для дальнейших изменений исходников обновить GitHub, дождаться успешной Windows Actions сборки, скачать артефакт, заменить локальный publish EXE, обновить ZIP и handoff prompt.
+
+## 17. ПЕРЕДАЧА КОНТЕКСТА И ПРОВЕРКА СОСТОЯНИЯ — 2026-12-04
+
+### Что произошло в текущем чате
+Пользователь загрузил полный handoff-файл проекта `Вставленный текст(2).txt` (3046 строк, 189683 bytes). Файл прочитан полностью, включая конец с beta-gate, полными исходниками и ZIP/EXE status. Отдельной новой функции или изменения кода в этом сообщении не запрошено. Проект не пересоздавался, C#-код не менялся.
+
+### Независимая проверка GitHub
+Репозиторий `abu600x-create/NOVA-Launcher` найден через GitHub connector:
+- Repository ID: `1483477140`
+- Visibility: public
+- Default branch: `main`
+- У подключённого аккаунта есть права admin/maintain/push.
+- Репозиторий доступен: https://github.com/abu600x-create/NOVA-Launcher
+
+Текущие blob SHA файлов, прочитанных непосредственно из `main`:
+- `Program.cs`: `50a1dc358ebc15efb662ae0eed032da8cb5d7746`
+- `BetaGateForm.cs`: `47f5bda80ef4d5b43e1372377533a824cd3fdb60`
+- `NovaRobloxLauncher.csproj`: `b16854320e183c4f10194d5ab69cfee18024fafd`
+- `BuildNOVA.bat`: `bf0b067cdb41bb399ab0527bc154868e837ef9c5`
+- `CreateGitHubRepo.bat`: `ac0efcee848ce863a25557acfa4b57f78e11265a`
+- `README.md`: `d651c102e57153d0f3ef884c1a69587241ee590d`
+- `.gitignore`: `030bbe3d6098f6ded123916955bc4cc17d309818`
+- `.github/workflows/build-windows.yml`: `d5e26c45e67bd6f668df98936fcbf8fdc2a0580a`
+
+Blob SHA `Program.cs`, `BetaGateForm.cs` и `README.md` совпадают со значениями, указанными в предыдущем разделе 16.5 handoff-файла. Это подтверждает, что зафиксированные beta-gate исходники соответствуют текущему GitHub `main`.
+
+### Последняя подтверждённая Windows-сборка
+- GitHub Actions run #15: `47340607208`
+- Head commit: `dc092ad7442c03921ded3ff8f78f2adc3b557c1f`
+- Conclusion: `success`
+- URL: https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47340607208
+- Artifact ID: `15843347884`
+- Artifact: `NOVA-Launcher-win-x64`
+- Размер artifact ZIP: `51672638` bytes
+- SHA-256 digest artifact ZIP: `cd73bde1fd4ae794ab0cf67203390f7a57999d731718bbeff4a7b0c202021456`
+- EXE из artifact, согласно проверке предыдущего этапа: `NOVA Launcher.exe`, 51672490 bytes, SHA-256 `cb3edc67d5cf8528cdbc14b0f205ae7d31f1a8e625ad4dea094723a6aff354a1`, PE32+ Windows GUI x86-64.
+- Artifact по состоянию на текущую проверку не expired.
+- Это подтверждает Windows build и существование artifact, но не полноценный интерактивный runtime-тест на Windows ПК пользователя.
+
+### Текущие решения и ограничения
+- Последняя функциональная версия остаётся прототипом с собственным экраном beta-входа. Введённый локально ключ: `BETA` (case-sensitive).
+- Beta gate — только локальный gate, не полноценная серверная авторизация/система лицензирования.
+- После успешного входа открывается прежняя главная панель; её полноценный самостоятельный редизайн остаётся следующей большой задачей.
+- NOVA должна иметь собственные UI, графику и механику; не копировать код, ресурсы, изображения или оболочку Voidstrap.
+- Не внедрять DLL, не патчить Roblox, не изменять память процесса, не обходить античит. FPS пункт — только памятка для штатной настройки Roblox.
+- Очистка остаётся ограниченной старыми Roblox log-файлами старше 14 дней.
+- Отдельный ручной `dotnet restore` не добавлять. Сборку запускать через `BuildNOVA.bat` или GitHub Actions.
+- В workflow есть `paths-ignore` для `NOVA_CONTEXT_PROMPT.md`; context-only commit не требует новой Windows-сборки.
+- В текущем чате доступна полная копия handoff-файла, а кодовые исходники доступны в GitHub. Новая кодовая задача в текущем сообщении не ставилась, поэтому source files и EXE не изменялись.
+- Перед следующим изменением сначала получить актуальные исходники из `main`, изучить текущую реализацию, затем менять только необходимое; после изменения дождаться новой успешной Windows Actions сборки и проверить artifact.
+
