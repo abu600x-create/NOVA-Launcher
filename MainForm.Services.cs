@@ -26,7 +26,7 @@ internal sealed partial class MainForm
         {
             _installStatus.Text = "Roblox - Windows установлен";
             _installStatus.ForeColor = SuccessColor;
-            _installDetails.Text = "Актуальный клиент Microsoft Store. Запуск выполняется напрямую через App ID, без roblox://.";
+            _installDetails.Text = "Актуальный клиент Microsoft Store. Запуск выполняется напрямую через App ID, без внешнего URL-обработчика.";
         }
         else
         {

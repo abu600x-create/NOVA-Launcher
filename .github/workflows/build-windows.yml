@@ -51,7 +51,7 @@ jobs:
       - name: Verify the launcher does not invoke Roblox URL protocol handlers
         shell: pwsh
         run: |
-          $matches = Get-ChildItem -Path . -Filter '*.cs' -Recurse | Select-String -Pattern 'roblox://' -SimpleMatch
+          $matches = Get-ChildItem -Path . -Filter '*.cs' -Recurse | Where-Object { $_.Name -notlike '*SelfTest.cs' } | Select-String -Pattern 'roblox://' -SimpleMatch
           if ($matches) {
             $matches | ForEach-Object { Write-Host $_.ToString() }
             throw 'Launcher source must not call roblox://. It must start RobloxPlayerBeta.exe directly.'

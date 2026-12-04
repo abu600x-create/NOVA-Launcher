@@ -26,7 +26,7 @@ internal sealed partial class MainForm
         featureRow.Controls.Add(BuildFeatureTile("03", "СВОЙ ПРОЕКТ", "Независимый интерфейс NOVA.", ShowAbout, Color.FromArgb(100, 177, 255)), 2, 0);
         AddPageControl(grid, featureRow, 3, 12);
         AddPageControl(grid, BuildNoticeCard(
-            "NOVA запускает официальный Roblox Player напрямую. Она не вызывает Voidstrap, не меняет обработчики Windows и не модифицирует игровой клиент."), 4, 12);
+            "NOVA открывает Roblox - Windows напрямую по App ID или запускает старый Desktop Player напрямую как fallback. Она не вызывает Voidstrap и не модифицирует игровой клиент."), 4, 12);
         ShowPage(page);
     }
 
