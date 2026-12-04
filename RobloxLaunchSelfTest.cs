@@ -6,10 +6,7 @@ using System.Linq;
 
 namespace NovaRobloxLauncher;
 
-/// <summary>
-/// Safe launcher test. It uses temporary placeholder files and validates the
-/// executable discovery and ProcessStartInfo without starting Roblox.
-/// </summary>
+/// <summary>Validates Desktop Player discovery and direct launch arguments without starting Roblox.</summary>
 internal static class RobloxLaunchSelfTest
 {
     public static int Run()
@@ -34,42 +31,29 @@ internal static class RobloxLaunchSelfTest
             File.SetLastWriteTimeUtc(newestExecutable, DateTime.UtcNow);
 
             string? found = RobloxClientLauncher.FindInstalledExecutable(tempRoot);
-            if (string.Equals(found, newestExecutable, StringComparison.OrdinalIgnoreCase))
-                passed.Add("Finds the newest installed RobloxPlayerBeta.exe");
-            else
-                failures.Add($"Newest client discovery mismatch. Expected '{newestExecutable}', got '{found ?? "null"}'.");
+            Check(string.Equals(found, newestExecutable, StringComparison.OrdinalIgnoreCase),
+                "Finds the newest installed RobloxPlayerBeta.exe", passed, failures);
 
             ProcessStartInfo startInfo = RobloxClientLauncher.CreateStartInfo(newestExecutable);
-            Check(startInfo.FileName == Path.GetFullPath(newestExecutable), "Uses the installed Roblox Player executable", passed, failures);
-            Check(startInfo.Arguments == "--app", "Uses Roblox standalone app launch argument", passed, failures);
-            Check(!startInfo.UseShellExecute, "Starts the executable directly without shell protocol handling", passed, failures);
+            Check(startInfo.FileName == Path.GetFullPath(newestExecutable),
+                "Uses the installed Roblox Desktop Player executable", passed, failures);
+            Check(startInfo.Arguments == "--app",
+                "Uses Roblox standalone app launch argument", passed, failures);
+            Check(!startInfo.UseShellExecute,
+                "Starts the executable directly instead of using a URL association", passed, failures);
             Check(startInfo.WorkingDirectory == Path.GetDirectoryName(Path.GetFullPath(newestExecutable)),
                 "Uses the Roblox version directory as working directory", passed, failures);
 
             string missingRoot = Path.Combine(tempRoot, "missing-install");
             Directory.CreateDirectory(missingRoot);
             Check(RobloxClientLauncher.FindInstalledExecutable(missingRoot) is null,
-                "Returns no client for a missing installation", passed, failures);
+                "Returns no client for a missing Desktop Player installation", passed, failures);
 
             bool rejectedMissingExecutable = false;
-            try
-            {
-                RobloxClientLauncher.CreateStartInfo(Path.Combine(missingRoot, "RobloxPlayerBeta.exe"));
-            }
-            catch (FileNotFoundException)
-            {
-                rejectedMissingExecutable = true;
-            }
-            Check(rejectedMissingExecutable, "Rejects a missing executable instead of falling back to a URL handler", passed, failures);
-
-            const string storeAppId = "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr!App";
-            ProcessStartInfo storeStartInfo = RobloxClientLauncher.CreateStartInfo(new RobloxLaunchTarget(null, storeAppId));
-            Check(storeStartInfo.FileName.EndsWith("explorer.exe", StringComparison.OrdinalIgnoreCase),
-                "Starts the Store app through Windows Explorer app activation", passed, failures);
-            Check(storeStartInfo.Arguments.Contains("shell:AppsFolder\\" + storeAppId, StringComparison.OrdinalIgnoreCase),
-                "Targets the validated Roblox Store App User Model ID", passed, failures);
-            Check(!storeStartInfo.Arguments.Contains("roblox://", StringComparison.OrdinalIgnoreCase),
-                "Store app activation does not invoke a Roblox URL handler", passed, failures);
+            try { RobloxClientLauncher.CreateStartInfo(Path.Combine(missingRoot, "RobloxPlayerBeta.exe")); }
+            catch (FileNotFoundException) { rejectedMissingExecutable = true; }
+            Check(rejectedMissingExecutable,
+                "Rejects a missing executable instead of falling back to another launcher", passed, failures);
         }
         catch (Exception ex)
         {
@@ -77,38 +61,28 @@ internal static class RobloxLaunchSelfTest
         }
         finally
         {
-            try
-            {
-                if (Directory.Exists(tempRoot))
-                    Directory.Delete(tempRoot, recursive: true);
-            }
-            catch
-            {
-                // Temporary test cleanup is best effort.
-            }
+            try { if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true); }
+            catch { }
         }
 
         string reportPath = Path.Combine(Path.GetTempPath(), "NOVA-Roblox-Launch-Test.txt");
         var report = new List<string>
         {
-            "NOVA direct Roblox launch self-test",
-            $"Passed: {passed.Count}",
-            $"Failures: {failures.Count}",
+            "NOVA direct Roblox Desktop launch self-test",
+            "Passed: " + passed.Count,
+            "Failures: " + failures.Count,
             "Roblox was NOT launched during this test.",
             ""
         };
         report.AddRange(passed.Select(item => "PASS  " + item));
         report.AddRange(failures.Select(item => "FAIL  " + item));
         File.WriteAllLines(reportPath, report);
-
         return failures.Count == 0 ? 0 : 1;
     }
 
     private static void Check(bool condition, string description, List<string> passed, List<string> failures)
     {
-        if (condition)
-            passed.Add(description);
-        else
-            failures.Add(description);
+        if (condition) passed.Add(description);
+        else failures.Add(description);
     }
 }

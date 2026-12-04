@@ -182,13 +182,14 @@ internal sealed partial class MainForm
     private void ShowPerformance()
     {
         SetActiveNavigation(_performanceNav);
-        var (page, grid) = CreatePage(4, 72, 206, 174, 78);
-        AddPageControl(grid, BuildPageHeading("Оптимизация", "Полезные инструменты без вмешательства во внутренности Roblox."), 0, 12);
+        var (page, grid) = CreatePage(5, 72, 206, 174, 130, 72);
+        AddPageControl(grid, BuildPageHeading("Оптимизация", "Профили рендерера и качества на официальном Roblox Fast Flag allowlist."), 0, 12);
         AddPageControl(grid, BuildFpsCard(), 1, 6);
         AddPageControl(grid, BuildCleanupCard(), 1, 6, 6);
         AddPageControl(grid, BuildAutomationCard(), 2, 12);
+        AddPageControl(grid, BuildClientTuningCard(), 3, 12);
         AddPageControl(grid, BuildNoticeCard(
-            "Очистка логов и оформление окна не повышают FPS игры сами по себе. NOVA не использует DLL injection, memory patching или обход защиты."), 3, 12);
+            "NOVA применяет только разрешённые Roblox флаги с резервной копией. Старый FPS unlock через внутренний флаг не используется; лимит FPS выбирается в меню Roblox."), 4, 12);
         ShowPage(page);
         ApplyAppearance();
     }
@@ -201,7 +202,7 @@ internal sealed partial class MainForm
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Ориентир FPS", 13, FontStyle.Bold, MainTextColor);
         title.Dock = DockStyle.Fill;
-        var description = MakeLabel("Это памятка для штатного меню Roblox, а не FPS unlocker.", 8.2f, FontStyle.Regular, MutedTextColor);
+        var description = MakeLabel("Сохраняет желаемый лимит. Применяется в игре: Esc → Settings → Maximum Frame Rate.", 8.2f, FontStyle.Regular, MutedTextColor);
         description.Dock = DockStyle.Fill;
         var fpsCombo = MakeCombo(new[] { "60 FPS", "120 FPS", "144 FPS", "240 FPS" });
         fpsCombo.SelectedItem = $"{_settings.FpsHint} FPS";
@@ -218,6 +219,98 @@ internal sealed partial class MainForm
         stack.Controls.Add(title, 0, 1);
         stack.Controls.Add(description, 0, 2);
         stack.Controls.Add(fpsCombo, 0, 3);
+        card.Controls.Add(stack);
+        return card;
+    }
+
+    private Control BuildClientTuningCard()
+    {
+        var card = CreateStandardCard();
+        var stack = CreateVerticalStack(24, 42, 42, 42, -1);
+        var tag = MakeLabel("CLIENT PROFILE  /  OFFICIAL ALLOWLIST", 7.5f, FontStyle.Bold, MutedTextColor);
+        tag.Dock = DockStyle.Fill;
+        var title = MakeLabel("Графический профиль Roblox", 13, FontStyle.Bold, MainTextColor);
+        title.Dock = DockStyle.Fill;
+
+        var renderer = MakeCombo(new[] { "Авто", "Direct3D 11", "Vulkan", "OpenGL" });
+        renderer.SelectedItem = _settings.RendererPreference;
+        if (renderer.SelectedIndex < 0) renderer.SelectedIndex = 0;
+        var quality = MakeCombo(new[] { "Текстуры: низкие", "Текстуры: средние", "Текстуры: высокие" });
+        quality.SelectedIndex = Math.Clamp(_settings.TextureQuality - 1, 0, 2);
+
+        var controls = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            BackColor = Color.Transparent, Margin = Padding.Empty, Padding = Padding.Empty
+        };
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        controls.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        renderer.Dock = DockStyle.Fill;
+        quality.Dock = DockStyle.Fill;
+        controls.Controls.Add(renderer, 0, 0);
+        controls.Controls.Add(quality, 1, 0);
+
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false, BackColor = Color.Transparent, Margin = Padding.Empty
+        };
+        var apply = MakeSecondaryButton("ПРИМЕНИТЬ ПРОФИЛЬ", 178, 34);
+        apply.Margin = new Padding(0, 0, 8, 0);
+        apply.Click += (_, _) =>
+        {
+            try
+            {
+                _settings.RendererPreference = Convert.ToString(renderer.SelectedItem) ?? "Авто";
+                _settings.TextureQuality = quality.SelectedIndex + 1;
+                _settings.Save();
+                FastFlagProfileService.ApplyToInstalledClient(new FastFlagProfileOptions(
+                    _settings.RendererPreference, _settings.TextureQuality,
+                    _settings.DisableDpiScaling, _settings.MsaaSamples));
+                MessageBox.Show("Профиль сохранён. Roblox прочитает его при следующем запуске. Перезапусти Roblox, если он уже открыт.",
+                    "NOVA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось применить профиль. Проверь, установлен ли Roblox Desktop Player.\n\n" + ex.Message,
+                    "NOVA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        var restore = MakeSecondaryButton("ВОССТАНОВИТЬ", 138, 34);
+        restore.Click += (_, _) =>
+        {
+            try
+            {
+                RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget();
+                if (target is null)
+                {
+                    MessageBox.Show("Roblox Desktop Player не найден.", "NOVA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                bool restored = FastFlagProfileService.RestoreOriginalSettings(target.ExecutablePath);
+                MessageBox.Show(restored ? "Исходные настройки Roblox восстановлены." : "Резервная копия NOVA не найдена.",
+                    "NOVA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось восстановить профиль.\n" + ex.Message,
+                    "NOVA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+        actions.Controls.Add(apply);
+        actions.Controls.Add(restore);
+
+        var note = MakeLabel("Только официально разрешённые параметры. Перед изменением NOVA делает backup.",
+            7.8f, FontStyle.Regular, MutedTextColor);
+        note.Dock = DockStyle.Fill;
+
+        stack.Controls.Add(tag, 0, 0);
+        stack.Controls.Add(title, 0, 1);
+        stack.Controls.Add(controls, 0, 2);
+        stack.Controls.Add(actions, 0, 3);
+        stack.Controls.Add(note, 0, 4);
         card.Controls.Add(stack);
         return card;
     }
@@ -316,7 +409,7 @@ internal sealed partial class MainForm
             ReducedEffects = _settings.ReduceLauncherEffects
         };
         var identityStack = CreateVerticalStack(30, 54, -1);
-        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.4.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
+        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.5.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Создано самостоятельно.", 22, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;

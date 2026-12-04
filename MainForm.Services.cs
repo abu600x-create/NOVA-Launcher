@@ -11,29 +11,21 @@ namespace NovaRobloxLauncher;
 
 internal sealed partial class MainForm
 {
-    private void RefreshInstallationStatus(bool refreshStoreLookup = false)
+    private void RefreshInstallationStatus()
     {
-        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup);
+        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget();
         if (target is null)
         {
-            _installStatus.Text = "Roblox - Windows не установлен";
+            _installStatus.Text = "Roblox Desktop Player не установлен";
             _installStatus.ForeColor = WarningColor;
-            _installDetails.Text = "Нажми «УСТАНОВИТЬ ROBLOX» — NOVA установит актуальное приложение из Microsoft Store.";
+            _installDetails.Text = "NOVA откроет официальный сайт Roblox для установки Windows Player.";
             if (!_isInstalling && !_launchPending) _launchButton.Text = "УСТАНОВИТЬ ROBLOX";
             return;
         }
-        if (target.IsStoreApp)
-        {
-            _installStatus.Text = "Roblox - Windows установлен";
-            _installStatus.ForeColor = SuccessColor;
-            _installDetails.Text = "Актуальный клиент Microsoft Store. Запуск выполняется напрямую через App ID, без внешнего URL-обработчика.";
-        }
-        else
-        {
-            _installStatus.Text = "Найден старый Desktop Player";
-            _installStatus.ForeColor = WarningColor;
-            _installDetails.Text = "Он ещё может запускаться напрямую. Roblox рекомендует перейти на Roblox - Windows из Microsoft Store.";
-        }
+
+        _installStatus.Text = "Roblox Desktop Player установлен";
+        _installStatus.ForeColor = SuccessColor;
+        _installDetails.Text = "Найден " + Path.GetFileName(target.ExecutablePath) + ". NOVA запускает этот EXE напрямую.";
         if (!_isInstalling && !_launchPending) _launchButton.Text = "ЗАПУСТИТЬ ROBLOX";
     }
 
@@ -47,6 +39,7 @@ internal sealed partial class MainForm
             _statusLabel.Text = "●  ROBLOX RUNNING";
             return;
         }
+
         RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget();
         if (target is null) { _ = InstallRobloxAsync(); return; }
         StartRobloxPlayer(target);
@@ -57,51 +50,43 @@ internal sealed partial class MainForm
         if (_isInstalling) return;
         _isInstalling = true;
         _installCancellation?.Dispose();
-        _installCancellation = new CancellationTokenSource();
+        _installCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(12));
         CancellationToken token = _installCancellation.Token;
         _launchButton.Enabled = false;
-        _launchButton.Text = "УСТАНОВКА...";
+        _launchButton.Text = "ОТКРЫВАЮ САЙТ...";
         _installProgress.Visible = true;
         _installProgress.Style = ProgressBarStyle.Marquee;
         _launchFeedback.ForeColor = Color.FromArgb(224, 231, 252);
-        _launchFeedback.Text = "Открываю Microsoft Store и устанавливаю Roblox - Windows...";
-        _statusLabel.Text = "●  INSTALLING ROBLOX";
+        _launchFeedback.Text = "Открываю официальный сайт Roblox для установки Desktop Player...";
+        _statusLabel.Text = "●  DESKTOP PLAYER SETUP";
 
         try
         {
-            var progress = new Progress<string>(line =>
-            {
-                if (IsDisposed || !IsHandleCreated || string.IsNullOrWhiteSpace(line)) return;
-                _launchFeedback.Text = line.Length > 120 ? line[..120] + "…" : line;
-            });
-            await RobloxInstallerService.InstallCurrentStoreAppAsync(progress, token);
-            _launchFeedback.Text = "Microsoft Store запущен. Ожидаю установки Roblox - Windows...";
-            _statusLabel.Text = "●  WAITING FOR STORE APP";
+            RobloxInstallerService.OpenOfficialDownloadPage();
+            _launchFeedback.Text = RobloxInstallerService.GetInstallInstructions();
+            _statusLabel.Text = "●  WAITING FOR DESKTOP PLAYER";
 
-            DateTime deadline = DateTime.UtcNow.AddMinutes(8);
-            DateTime nextStoreRefreshUtc = DateTime.MinValue;
+            DateTime deadline = DateTime.UtcNow.AddMinutes(10);
             RobloxLaunchTarget? installedTarget = null;
             while (DateTime.UtcNow < deadline)
             {
                 token.ThrowIfCancellationRequested();
                 await Task.Delay(2000, token);
-                bool refresh = DateTime.UtcNow >= nextStoreRefreshUtc;
-                installedTarget = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup: refresh);
-                if (refresh) nextStoreRefreshUtc = DateTime.UtcNow.AddSeconds(10);
-                if (installedTarget?.IsStoreApp == true) break;
+                installedTarget = RobloxClientLauncher.FindInstalledTarget();
+                if (installedTarget is not null) break;
             }
 
-            if (installedTarget?.IsStoreApp != true)
+            if (installedTarget is null)
             {
                 _launchFeedback.ForeColor = WarningColor;
-                _launchFeedback.Text = "Заверши установку Roblox - Windows в Microsoft Store, затем нажми «ПРОВЕРИТЬ».";
-                _statusLabel.Text = "●  STORE INSTALL PENDING";
+                _launchFeedback.Text = "Заверши установку на сайте Roblox, затем нажми «ПРОВЕРИТЬ». NOVA не использует Microsoft Store.";
+                _statusLabel.Text = "●  INSTALLATION PENDING";
                 return;
             }
 
-            RefreshInstallationStatus(refreshStoreLookup: true);
+            RefreshInstallationStatus();
             _launchFeedback.ForeColor = SuccessColor;
-            _launchFeedback.Text = "Roblox - Windows установлен. Запускаю его напрямую через NOVA...";
+            _launchFeedback.Text = "Roblox Desktop Player найден. Запускаю его напрямую через NOVA...";
             StartRobloxPlayer(installedTarget);
         }
         catch (OperationCanceledException)
@@ -118,9 +103,9 @@ internal sealed partial class MainForm
             if (!IsDisposed && !Disposing)
             {
                 _launchFeedback.ForeColor = Color.FromArgb(255, 143, 159);
-                _launchFeedback.Text = "Не удалось установить Roblox - Windows через Microsoft Store.";
+                _launchFeedback.Text = "Не удалось открыть официальный сайт Roblox.";
                 _statusLabel.Text = "●  INSTALL ERROR";
-                MessageBox.Show("NOVA не смогла завершить установку. Microsoft Store мог запросить вход или подтверждение.\\n\\n" + ex.Message,
+                MessageBox.Show("NOVA не смогла открыть страницу установки Roblox.\n\n" + ex.Message,
                     "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -134,7 +119,7 @@ internal sealed partial class MainForm
                 _installProgress.Visible = false;
                 _installProgress.Style = ProgressBarStyle.Continuous;
                 if (!_launchPending) _launchButton.Enabled = true;
-                RefreshInstallationStatus(refreshStoreLookup: true);
+                RefreshInstallationStatus();
             }
         }
     }
@@ -144,13 +129,11 @@ internal sealed partial class MainForm
         try
         {
             using Process process = Process.Start(RobloxClientLauncher.CreateStartInfo(target))
-                ?? throw new InvalidOperationException("Windows не вернула процесс Roblox Player.");
+                ?? throw new InvalidOperationException("Windows не вернула процесс Roblox Desktop Player.");
             _launchPending = true;
             _launchDeadlineUtc = DateTime.UtcNow.AddSeconds(35);
             _launchFeedback.ForeColor = Color.FromArgb(221, 229, 250);
-            _launchFeedback.Text = target.IsStoreApp
-                ? "NOVA открыла Roblox - Windows напрямую через App ID. Проверяю процесс..."
-                : "NOVA напрямую запускает Desktop Player без URL-обработчиков. Проверяю процесс...";
+            _launchFeedback.Text = "NOVA напрямую запускает официальный Roblox Desktop Player. Проверяю процесс...";
             _statusLabel.Text = "●  STARTING ROBLOX";
             _launchButton.Enabled = false;
             _launchButton.Text = "ЗАПУСК...";
@@ -159,10 +142,10 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             _launchFeedback.ForeColor = Color.FromArgb(255, 150, 164);
-            _launchFeedback.Text = "Не удалось напрямую запустить Roblox.";
+            _launchFeedback.Text = "Не удалось напрямую запустить Roblox Desktop Player.";
             _statusLabel.Text = "●  LAUNCH ERROR";
             _launchButton.Enabled = true;
-            MessageBox.Show($"NOVA не смогла открыть Roblox напрямую.\\n\\n{target.DisplayName}\\n\\n{ex.Message}",
+            MessageBox.Show("NOVA не смогла открыть Roblox Desktop Player.\n\n" + target.DisplayName + "\n\n" + ex.Message,
                 "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
@@ -247,7 +230,7 @@ internal sealed partial class MainForm
 
     private void OpenRobloxInstallPage()
     {
-        RobloxInstallerService.OpenStorePage();
+        RobloxInstallerService.OpenOfficialDownloadPage();
     }
 
 
@@ -273,11 +256,12 @@ internal sealed partial class MainForm
 
     private void OpenRobloxThemeSettings()
     {
-        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget(refreshStoreLookup: true);
+        RobloxLaunchTarget? target = RobloxClientLauncher.FindInstalledTarget();
         if (target is null)
         {
-            MessageBox.Show("Сначала установи Roblox - Windows через главную страницу NOVA.",
-                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            RobloxInstallerService.OpenOfficialDownloadPage();
+            MessageBox.Show(RobloxInstallerService.GetInstallInstructions(),
+                "Установка Roblox Desktop Player", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -285,7 +269,7 @@ internal sealed partial class MainForm
         {
             Process.Start(RobloxClientLauncher.CreateStartInfo(target));
             MessageBox.Show(
-                "В Roblox открой More (…) → Settings → Device preferences → App Themes.\n\nНабор App Themes формируется самим Roblox и может зависеть от подписки Roblox Plus. NOVA не заменяет и не патчит меню игры.",
+                "Оформление внутри Roblox доступно через собственные функции Roblox. NOVA не заменяет ресурсы меню и не внедряется в игровой процесс.",
                 "Официальные темы Roblox", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)

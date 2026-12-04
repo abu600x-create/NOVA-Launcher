@@ -1,42 +1,40 @@
-# NOVA Launcher 0.4.0
+# NOVA Launcher 0.5.0
 
-NOVA is an independently developed Roblox launcher and companion app. Its UI, launcher logic, icon, overlay and winter theme are original NOVA work. No Voidstrap source code, assets or UI are included.
+NOVA — независимый Windows bootstrapper и companion launcher для Roblox Desktop Player. Интерфейс, код, курсоры, темы и ресурсы NOVA создаются отдельно. Никакие файлы, исходники или ресурсы Voidstrap не используются.
 
-## 0.4.0
+## Что изменено в 0.5.0
 
-- Original NOVA launcher shell, app icon and startup splash.
-- Direct activation of the current Roblox - Windows Store app by its validated App User Model ID; legacy desktop Player remains a fallback. No `roblox://` launch and no Voidstrap handler.
-- Roblox installation initiated through the Microsoft Store winget source.
-- NOVA AI floating companion window. Toggle it with the top-bar button or `Ctrl+Shift+Space`. It can stay above the game window in windowed/borderless mode.
-- AI uses OpenAI's Responses API and the `gpt-6-luna` model. A user-provided API key is stored using Windows DPAPI for the current Windows user. API calls are billed separately by OpenAI.
-- NOVA Frost/Aurora theme is applied to the NOVA companion overlay. The helper sends only text the user types; it does not capture the Roblox screen, inspect the game process or modify Roblox.
-- Fonts and cursor selections continue to personalize NOVA itself.
-- Added a shortcut to open Roblox and configure Roblox's own App Themes in Device preferences.
+- Убран Microsoft Store flow. NOVA открывает официальный сайт Roblox и помогает установить обычный Desktop Player через браузерный сценарий Roblox.
+- Обнаруживает установленный `RobloxPlayerBeta.exe` и запускает его напрямую без URL-обработчиков.
+- Профили рендерера и графики записываются только в параметры, входящие в официальный Roblox Fast Flag allowlist.
+- Перед применением профиль сохраняет оригинальный `ClientAppSettings.json`; кнопка восстановления возвращает backup.
+- FPS target (60/120/144/240) хранится как предпочтение NOVA. Применить лимит нужно в Roblox: Esc → Settings → Maximum Frame Rate. Старый внутренний FPS Fast Flag не используется.
+- NOVA AI остаётся отдельным плавающим companion окном с клавишами Ctrl+Shift+Space и отдельным OpenAI API key.
+- Темы NOVA (Frost/Aurora) применяются к интерфейсу и AI overlay. Они не подменяют UI-файлы Roblox.
+- Настройки шрифта и курсора персонализируют NOVA. Проект не внедряется в Roblox и не изменяет исполняемые файлы клиента.
 
-## Roblox compatibility and safety
+## Почему FPS работает иначе
 
-Roblox's current policy prohibits modified Roblox clients and software that changes how the Roblox app works. NOVA therefore does not replace Roblox assets, fonts, cursors, DLLs or executable files and does not inject code into the client. This avoids tampering with the official app.
+Roblox опубликовал системную настройку Maximum Frame Rate для Windows с вариантами Default, 60, 120, 144 и 240 FPS. Roblox рекомендует использовать встроенную настройку вместо старого внешнего FPS unlocker, который изменял внутренний динамический флаг. Roblox также ограничил локальные Fast Flags официальным allowlist: неизвестные клиенту флаги игнорируются.
 
-The current Roblox - Windows app supports curated App Themes for eligible Roblox Plus subscribers. Open Roblox > Settings > Device preferences > App Themes to choose an official theme if available on the account. NOVA Frost affects the NOVA overlay, not the Roblox menu.
+NOVA не показывает фальшивый переключатель "Unlock 1000 FPS". Она сохраняет желаемый предел и показывает путь к официальной настройке.
 
-NOVA AI does not view the game screen or extract game content. Send only text you choose to type. Never paste Roblox passwords, cookies or session tokens into the assistant.
+## Установка Desktop Player
 
-## Configure NOVA AI
+Нажми **УСТАНОВИТЬ ROBLOX** в NOVA. Откроется официальный сайт Roblox. Войди в аккаунт, открой игру и нажми Play — браузер предложит установить Roblox Player. После завершения вернись в NOVA и проверь установку. NOVA не открывает Microsoft Store.
 
-1. Open NOVA and click **NOVA AI** or press `Ctrl+Shift+Space`.
-2. Click the gear button.
-3. Paste your own OpenAI API key.
-4. The key is encrypted with Windows DPAPI and saved under your Windows user profile.
+## Графические профили
 
-OpenAI API usage has separate billing from a ChatGPT subscription. A key is not included with NOVA.
+Страница **Оптимизация** позволяет выбрать рендерер (Авто, Direct3D 11, Vulkan, OpenGL) и качество текстур. Применяются только флаги из официального списка Roblox. NOVA сохраняет и восстанавливает исходный файл настроек.
+
+## NOVA AI
+
+Открой окно кнопкой NOVA AI или Ctrl+Shift+Space. Добавь свой OpenAI API key через ⚙. Ключ хранится через Windows DPAPI. Запрос отправляет только текст, который пользователь вводит сам; API оплачивается отдельно от ChatGPT.
+
+## Границы кастомизации Roblox
+
+Roblox указывает, что модифицированные клиентские приложения и программы, меняющие работу приложения, могут привести к санкциям аккаунта. Поэтому NOVA не внедряет DLL, не патчит бинарники, не заменяет игровые ресурсы/шрифты и не обходит защиту. Собственные шрифты, курсоры и темы NOVA развиваются в оболочке и companion overlay; поддерживаемые Fast Flags — в отдельном профиле.
 
 ## Build
 
-On Windows with the .NET 10 SDK, run `BuildNOVA.bat`. GitHub Actions executes layout, launch, installer and assistant serialization tests before publishing a self-contained win-x64 EXE.
-
-## Project rules
-
-- Do not use any Voidstrap code, assets or visual resources.
-- Do not modify the Roblox client or interfere with anti-cheat.
-- Do not restore the `roblox://` launch path.
-- Keep credentials out of source control and plain-text settings.
+На Windows с .NET 10 SDK запусти `BuildNOVA.bat`. GitHub Actions проверяет адаптивность страниц, прямой запуск Desktop Player, официальный URL установки, Fast Flag allowlist и NOVA AI до публикации self-contained win-x64 EXE.

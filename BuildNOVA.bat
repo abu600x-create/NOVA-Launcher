@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ========================================
-echo        NOVA Launcher 0.4.0 - Windows build
+echo        NOVA Launcher 0.5.0 - Windows build
 echo ========================================
 echo.
 

@@ -70,6 +70,19 @@ jobs:
           if (!(Test-Path $report)) { throw 'Installer self-test did not produce its report.' }
           Get-Content $report
 
+      - name: Run allowlisted Fast Flag profile self-tests (temporary files only)
+        shell: pwsh
+        run: |
+          dotnet run --project ./NovaRobloxLauncher.csproj --configuration Release --no-launch-profile -- --fastflag-self-test
+          if ($LASTEXITCODE -ne 0) {
+            $report = Join-Path $env:TEMP 'NOVA-FastFlag-Test.txt'
+            if (Test-Path $report) { Get-Content $report }
+            exit $LASTEXITCODE
+          }
+          $report = Join-Path $env:TEMP 'NOVA-FastFlag-Test.txt'
+          if (!(Test-Path $report)) { throw 'Fast Flag self-test did not produce its report.' }
+          Get-Content $report
+
       - name: Run NOVA AI overlay self-tests (no API key or network request)
         shell: pwsh
         run: |

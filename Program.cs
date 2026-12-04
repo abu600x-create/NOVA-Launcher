@@ -37,6 +37,12 @@ internal static class Program
             return;
         }
 
+        if (args.Any(argument => string.Equals(argument, "--fastflag-self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = FastFlagProfileSelfTest.Run();
+            return;
+        }
+
         using (var splash = new SplashForm())
             splash.ShowDialog();
 
@@ -56,6 +62,10 @@ internal sealed class AppSettings
     public bool ReduceLauncherEffects { get; set; }
     public bool CleanOldLogs { get; set; }
     public bool WinterThemeEnabled { get; set; }
+    public string RendererPreference { get; set; } = "Авто";
+    public int TextureQuality { get; set; } = 2;
+    public bool DisableDpiScaling { get; set; }
+    public int MsaaSamples { get; set; }
 
     private static string SettingsDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

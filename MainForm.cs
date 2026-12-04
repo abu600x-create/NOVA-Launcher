@@ -131,7 +131,7 @@ internal sealed partial class MainForm : Form
         };
         Shown += (_, _) =>
         {
-            RefreshInstallationStatus(refreshStoreLookup: true);
+            RefreshInstallationStatus();
             if (_settings.CleanOldLogs) CleanOldRobloxLogs(showResult: false);
         };
         ApplyAppearance();
@@ -206,7 +206,7 @@ internal sealed partial class MainForm : Form
         assistantButton.Margin = new Padding(6, 0, 0, 0);
         assistantButton.Click += (_, _) => ShowAssistantOverlay();
         right.Controls.Add(assistantButton);
-        right.Controls.Add(MakePill("BETA 0.4.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
+        right.Controls.Add(MakePill("BETA 0.5.0", Color.FromArgb(43, 35, 75), Color.FromArgb(210, 194, 255)));
         right.Controls.Add(MakePill("●  NOVA ONLINE", Color.FromArgb(24, 55, 49), SuccessColor));
         layout.Controls.Add(intro, 0, 0);
         layout.Controls.Add(right, 1, 0);
