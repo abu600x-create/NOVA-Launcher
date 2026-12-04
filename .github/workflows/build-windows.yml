@@ -3,6 +3,8 @@ name: Build NOVA Launcher (Windows)
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'NOVA_CONTEXT_PROMPT.md'
   workflow_dispatch:
 
 permissions:
