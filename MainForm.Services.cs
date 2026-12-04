@@ -178,15 +178,15 @@ internal sealed partial class MainForm
         }
     }
 
-    private void OpenRobloxWebsite()
+    private void OpenRobloxInstallPage()
     {
         try
         {
-            Process.Start(new ProcessStartInfo("https://www.roblox.com/home") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("https://www.roblox.com/download") { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Не удалось открыть сайт Roblox.\n{ex.Message}", "NOVA Launcher",
+            MessageBox.Show($"Не удалось открыть страницу установки Roblox.\n{ex.Message}", "NOVA Launcher",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

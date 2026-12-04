@@ -142,10 +142,10 @@ internal sealed partial class MainForm
         refresh.Dock = DockStyle.Fill;
         refresh.Margin = new Padding(0, 0, 4, 0);
         refresh.Click += (_, _) => RefreshInstallationStatus();
-        var website = MakeSecondaryButton("САЙТ", 62, 30);
+        var website = MakeSecondaryButton("УСТАНОВИТЬ", 82, 30);
         website.Dock = DockStyle.Fill;
         website.Margin = new Padding(4, 0, 0, 0);
-        website.Click += (_, _) => OpenRobloxWebsite();
+        website.Click += (_, _) => OpenRobloxInstallPage();
         actions.Controls.Add(refresh, 0, 0);
         actions.Controls.Add(website, 1, 0);
 

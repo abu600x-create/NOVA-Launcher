@@ -283,7 +283,7 @@ internal sealed partial class MainForm
             ReducedEffects = _settings.ReduceLauncherEffects
         };
         var identityStack = CreateVerticalStack(30, 54, -1);
-        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.2.0", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
+        var tag = MakeLabel("NOVA LAUNCHER  /  VERSION 0.2.1", 8, FontStyle.Bold, Color.FromArgb(202, 193, 255));
         tag.Dock = DockStyle.Fill;
         var title = MakeLabel("Создано самостоятельно.", 22, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;

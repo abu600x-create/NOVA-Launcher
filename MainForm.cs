@@ -194,7 +194,7 @@ internal sealed partial class MainForm : Form
         tags.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
         tags.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tags.Controls.Add(MakePill("ORIGINAL NOVA UI", Color.FromArgb(45, 38, 78), Color.FromArgb(205, 190, 255)), 0, 0);
-        tags.Controls.Add(MakePill("BETA 0.2.0", Color.FromArgb(28, 61, 58), SuccessColor), 1, 0);
+        tags.Controls.Add(MakePill("BETA 0.2.1", Color.FromArgb(28, 61, 58), SuccessColor), 1, 0);
 
         layout.Controls.Add(brand, 0, 0);
         layout.Controls.Add(tags, 1, 0);
