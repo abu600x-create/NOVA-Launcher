@@ -1439,3 +1439,16 @@ jobs:
 
 Положить BAT в корень локальной папки проекта и запустить. Требуются Git for Windows и GitHub CLI (gh). Если gh не авторизован, скрипт запускает интерактивный web login в браузере. Пользователь видит GitHub account, вводит имя репозитория и visibility, видит staged file list и подтверждает публикацию. Скрипт создаёт репозиторий если его нет; если он уже есть — подключает origin и push-ит main. Если remote имеет несвязанные commits, обычный push завершится ошибкой, force-push не выполняется. Пользователь должен сообщить ассистенту полученный GitHub URL. Работа с private repo возможна, только если текущая GitHub-интеграция имеет доступ к нему.
 
+
+## 15.5 ФИНАЛЬНЫЙ СТАТУС ПОСЛЕ ЗАГРУЗКИ BAT И WORKFLOW
+
+Последняя повторная проверка от 2026-12-04:
+
+- Run 7, ID 47337007327, commit 87e5a52d7e1b035609fc4be1011d333c3dd23192 (добавление CreateGitHubRepo.bat), завершился success.
+- Run 8, ID 47337038449, commit 644d9df7f55ea9e01e4ca17543a18457899f3a1d (обновление workflow paths-ignore), завершился success.
+- Artifact run 8: ID 15840274238, name NOVA-Launcher-win-x64, size 51,667,912 bytes, GitHub digest sha256:502154b4ddeef4ce3e32d53127dd25e256e5bee08cb37ce8335e810b1b4ef3aa.
+- Artifact скачан и проверен: NOVA Launcher.exe является PE32+ executable for MS Windows 6.00 (GUI), x86-64, размер 51,667,764 bytes, SHA-256 1a30f1b1e31533a043d8321d331817318009b2b2c1a4d7276e6d7e627330dade.
+- Изменения BAT/workflow успешно проходят сборку.
+- NOVA_CONTEXT_PROMPT.md настроен как paths-ignore для push workflow, поэтому обновление контекста само по себе не запускает ещё одну сборку.
+
+У пользователя есть ссылка на отдельный файл CreateGitHubRepo.bat. Для текущей NOVA repo батник не нужен — repo уже создан и ассистент имеет к нему доступ.
