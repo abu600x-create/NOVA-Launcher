@@ -1192,9 +1192,11 @@ Workflow обновлён через commit 644d9df7f55ea9e01e4ca17543a18457899f
 
 ## 15.1 ПОЛНЫЙ КОД CreateGitHubRepo.bat
 
+Ниже — текущая версия файла из GitHub после исправления ошибки пользователя. Если старый BAT из более ранней записи отличается, этот код является актуальным.
+
 ```bat
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions
 cd /d "%~dp0"
 
 cls
@@ -1202,76 +1204,113 @@ echo ================================================
 echo       GITHUB REPOSITORY CREATOR
 echo ================================================
 echo.
-echo This script works in the folder where this BAT file is located.
-echo It will create a GitHub repository or connect to an existing one,
-echo then commit and push the files in this folder.
+echo Folder: %CD%
+echo This script creates a GitHub repository or pushes this folder
+echo to an existing repository, after showing you the files first.
 echo.
 
 where git >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: Git is not installed.
-    echo Install Git for Windows: https://git-scm.com/download/win
+    echo ERROR: Git for Windows is not installed.
+    echo Install it from: https://git-scm.com/download/win
+    echo Then reopen this window and run this BAT again.
     pause
     exit /b 1
 )
 
 where gh >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: GitHub CLI is not installed.
-    echo Install it with: winget install --id GitHub.cli -e
-    echo Then close and reopen this window and run this BAT again.
+    echo GitHub CLI is not installed. Trying to install it automatically...
+    echo.
+    where winget >nul 2>&1
+    if errorlevel 1 (
+        echo ERROR: Windows Package Manager ^(winget^) is not available.
+        echo Install GitHub CLI manually from:
+        echo https://cli.github.com/
+        echo Then reopen this window and run this BAT again.
+        pause
+        exit /b 1
+    )
+
+    winget install --id GitHub.cli --exact --source winget --accept-package-agreements --accept-source-agreements
+    if errorlevel 1 (
+        echo.
+        echo WARNING: Automatic installation did not complete successfully.
+        echo You can install GitHub CLI manually from:
+        echo https://cli.github.com/
+        pause
+        exit /b 1
+    )
+
+    rem Refresh PATH for this BAT process; winget usually updates only new terminals.
+    if exist "%ProgramFiles%\GitHub CLI\gh.exe" set "PATH=%ProgramFiles%\GitHub CLI;%PATH%"
+    if exist "%LOCALAPPDATA%\Programs\GitHub CLI\gh.exe" set "PATH=%LOCALAPPDATA%\Programs\GitHub CLI;%PATH%"
+)
+
+where gh >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo GitHub CLI was installed, but this window cannot find gh.exe yet.
+    echo Close this window, open a new one, and run this BAT again.
+    echo If it still fails, install manually from https://cli.github.com/
     pause
     exit /b 1
 )
 
 gh auth status >nul 2>&1
 if errorlevel 1 (
-    echo GitHub CLI is not signed in. Opening GitHub browser login...
+    echo GitHub CLI is not signed in. Starting secure browser login...
     gh auth login --hostname github.com --git-protocol https --web
     if errorlevel 1 (
-        echo ERROR: GitHub login did not complete.
+        echo ERROR: GitHub browser login did not complete.
         pause
         exit /b 1
     )
 )
 
+gh auth setup-git >nul 2>&1
+if errorlevel 1 (
+    echo WARNING: Could not configure Git credential helper automatically.
+    echo Git push may ask you to authenticate.
+)
+
 set "GH_USER="
 set "GH_ID="
-for /f "delims=" %%A in ('gh api user --jq .login') do set "GH_USER=%%A"
-for /f "delims=" %%A in ('gh api user --jq .id') do set "GH_ID=%%A"
+for /f "delims=" %%A in ('gh api user --jq .login 2^>nul') do set "GH_USER=%%A"
+for /f "delims=" %%A in ('gh api user --jq .id 2^>nul') do set "GH_ID=%%A"
 if not defined GH_USER (
     echo ERROR: Could not read the signed-in GitHub username.
     pause
     exit /b 1
 )
 
-echo Signed in as: %GH_USER%
+echo.
+echo Signed in to GitHub as: %GH_USER%
 echo.
 set "REPO_NAME=NOVA-Launcher"
 set /p "REPO_NAME=Repository name [NOVA-Launcher]: "
 if not defined REPO_NAME set "REPO_NAME=NOVA-Launcher"
+if not "%REPO_NAME:\=%"=="%REPO_NAME%" goto InvalidRepoName
+if not "%REPO_NAME:/=%"=="%REPO_NAME%" goto InvalidRepoName
 
 set "VISIBILITY_FLAG=--public"
 set /p "VISIBILITY=Visibility (public/private) [public]: "
 if /I "%VISIBILITY%"=="private" set "VISIBILITY_FLAG=--private"
-if /I not "%VISIBILITY%"=="" if /I not "%VISIBILITY%"=="public" if /I not "%VISIBILITY%"=="private" (
-    echo Invalid visibility. Use public or private.
-    pause
-    exit /b 1
-)
+if /I not "%VISIBILITY%"=="" if /I not "%VISIBILITY%"=="public" if /I not "%VISIBILITY%"=="private" goto InvalidVisibility
 
 set "DESCRIPTION=NOVA project repository"
 set /p "DESCRIPTION=Repository description [NOVA project repository]: "
 if not defined DESCRIPTION set "DESCRIPTION=NOVA project repository"
 
 set "FULL_REPO=%GH_USER%/%REPO_NAME%"
+set "TARGET_URL=https://github.com/%FULL_REPO%.git"
 echo.
-echo Target: https://github.com/%FULL_REPO%
-echo Folder: %CD%
+echo Target repository: https://github.com/%FULL_REPO%
+echo Local folder:      %CD%
 echo.
 
 if not exist ".git" (
-    git init -b main
+    git init
     if errorlevel 1 (
         echo ERROR: Could not initialise Git in this folder.
         pause
@@ -1286,9 +1325,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for /f "delims=" %%A in ('git config user.name') do set "GIT_AUTHOR=%%A"
+for /f "delims=" %%A in ('git config user.name 2^>nul') do set "GIT_AUTHOR=%%A"
 if not defined GIT_AUTHOR git config user.name "%GH_USER%"
-for /f "delims=" %%A in ('git config user.email') do set "GIT_EMAIL=%%A"
+for /f "delims=" %%A in ('git config user.email 2^>nul') do set "GIT_EMAIL=%%A"
 if not defined GIT_EMAIL git config user.email "%GH_ID%+%GH_USER%@users.noreply.github.com"
 
 echo Staging files in this folder...
@@ -1300,22 +1339,22 @@ if errorlevel 1 (
 )
 
 echo.
-echo Files that will be included in the repository:
+echo Files staged for upload:
 git status --short
 echo.
-echo IMPORTANT: Check the list above. Make sure it does not contain passwords,
-echo API tokens, private keys, .env files, or other secrets.
+echo IMPORTANT: Make sure the list does not contain passwords, API tokens,
+echo private keys, .env files, or other confidential information.
 set "CONFIRM_FILES="
-set /p "CONFIRM_FILES=Continue and publish these files to GitHub? (Y/N): "
+set /p "CONFIRM_FILES=Publish these files to GitHub? Type Y to continue: "
 if /I not "%CONFIRM_FILES%"=="Y" (
-    echo Cancelled. No files were pushed to GitHub. Staged files remain local.
+    echo Cancelled. Nothing was pushed to GitHub. Staged files remain local.
     pause
     exit /b 0
 )
 
 git diff --cached --quiet
 if errorlevel 1 (
-    git commit -m "Initial project commit"
+    git commit -m "Publish project files"
     if errorlevel 1 (
         echo ERROR: Git commit failed.
         pause
@@ -1332,21 +1371,55 @@ if errorlevel 1 (
 
 gh repo view "%FULL_REPO%" --json name --jq .name >nul 2>&1
 if errorlevel 1 (
-    echo Creating a new GitHub repository...
+    echo Creating GitHub repository...
+    git remote get-url origin >nul 2>&1
+    if not errorlevel 1 (
+        echo An origin remote is already configured:
+        git remote get-url origin
+        echo The existing origin will be replaced with %TARGET_URL% only after confirmation.
+        set "CONFIRM_REMOTE="
+        set /p "CONFIRM_REMOTE=Replace origin and use the new GitHub repository? (Y/N): "
+        if /I not "%CONFIRM_REMOTE%"=="Y" (
+            echo Cancelled before repository creation/push.
+            pause
+            exit /b 0
+        )
+        git remote set-url origin "%TARGET_URL%"
+    ) else (
+        git remote add origin "%TARGET_URL%"
+    )
+    if errorlevel 1 (
+        echo ERROR: Could not configure the origin remote.
+        pause
+        exit /b 1
+    )
     gh repo create "%REPO_NAME%" %VISIBILITY_FLAG% --source=. --remote=origin --push --description "%DESCRIPTION%"
     if errorlevel 1 (
-        echo ERROR: GitHub repository creation or first push failed.
+        echo ERROR: Repository creation or first push failed.
         echo Check the GitHub CLI message above. No force-push was attempted.
         pause
         exit /b 1
     )
 ) else (
-    echo Repository already exists. Connecting this folder and pushing to it...
+    echo Repository already exists. Checking origin remote...
     git remote get-url origin >nul 2>&1
     if errorlevel 1 (
-        git remote add origin "https://github.com/%FULL_REPO%.git"
+        git remote add origin "%TARGET_URL%"
     ) else (
-        git remote set-url origin "https://github.com/%FULL_REPO%.git"
+        git remote get-url origin | findstr /I /X /C:"%TARGET_URL%" >nul
+        if errorlevel 1 (
+            echo Current origin:
+            git remote get-url origin
+            echo Target origin:  %TARGET_URL%
+            set "CONFIRM_REMOTE="
+            set /p "CONFIRM_REMOTE=Change origin to the target repository? (Y/N): "
+            if /I not "%CONFIRM_REMOTE%"=="Y" (
+                echo Cancelled. The current origin was not changed.
+                pause
+                exit /b 0
+            )
+            git remote set-url origin "%TARGET_URL%"
+        )
     )
     if errorlevel 1 (
         echo ERROR: Could not configure the origin remote.
@@ -1368,11 +1441,21 @@ echo SUCCESS! Repository is ready:
 echo https://github.com/%FULL_REPO%
 echo ================================================
 echo.
-echo Send this repository URL in ChatGPT. If the repository is public,
-echo or the connected GitHub account has access, the assistant can inspect it.
+echo Send this repository URL in ChatGPT. The assistant can inspect it if it is
+echo public or the connected GitHub account has permission to access it.
 echo.
 pause
 exit /b 0
+
+:InvalidRepoName
+echo ERROR: Use only a repository name, without slashes or folder paths.
+pause
+exit /b 1
+
+:InvalidVisibility
+echo ERROR: Visibility must be public or private.
+pause
+exit /b 1
 ```
 
 ## 15.2 ТЕКУЩАЯ ВЕРСИЯ GITHUB WORKFLOW
@@ -1452,3 +1535,40 @@ jobs:
 - NOVA_CONTEXT_PROMPT.md настроен как paths-ignore для push workflow, поэтому обновление контекста само по себе не запускает ещё одну сборку.
 
 У пользователя есть ссылка на отдельный файл CreateGitHubRepo.bat. Для текущей NOVA repo батник не нужен — repo уже создан и ассистент имеет к нему доступ.
+
+## 15.6 ИСПРАВЛЕНИЕ ОШИБКИ «GitHub CLI is not installed»
+
+Пользователь запустил CreateGitHubRepo.bat и получил вывод:
+
+```text
+ERROR: GitHub CLI is not installed.
+Install it with: winget install --id GitHub.cli -e
+Then close and reopen this window and run this BAT again.
+```
+
+Причина: Git был установлен/доступен, но GitHub CLI (`gh`) на ПК пользователя отсутствовал.
+
+Исправление отправлено в GitHub:
+- File: CreateGitHubRepo.bat
+- Commit: 52eee90874fa94fdaeda8fc605f1d708ccb14cb4
+- GitHub file: https://github.com/abu600x-create/NOVA-Launcher/blob/main/CreateGitHubRepo.bat
+
+Теперь BAT автоматически проверяет `winget` и пробует выполнить:
+`winget install --id GitHub.cli --exact --source winget --accept-package-agreements --accept-source-agreements`.
+После установки скрипт обновляет PATH для текущего BAT-процесса, проверяет наличие gh.exe и только затем запускает браузерную авторизацию `gh auth login --web`. Если winget недоступен, выводит ссылку https://cli.github.com/ и завершает работу. Если после установки gh.exe ещё не появился в PATH, предлагает открыть новое окно и повторить запуск.
+
+Дополнительно исправлено сравнение git origin: вместо FOR-переменной с `%VAR%` внутри скобочного блока применяется `git remote get-url origin | findstr`, чтобы не сравнивать неинициализированную переменную. В success-сообщении исправлена опечатка `necho` на `echo`.
+
+Безопасность: скрипт продолжает показывать staged-файлы перед публикацией и требует явное подтверждение `Y`; никаких GitHub PAT или паролей в BAT нет; force-push не делается. Пользователь должен убедиться, что в списке нет секретов/`.env`/ключей. Для установки может потребоваться подтверждение UAC или Store/winget prompt.
+
+ВАЖНО: этот скрипт предназначен для Windows. Я не могу выполнить его на компьютере пользователя; предложенное исправление не подтверждено на его ПК до повторного запуска.
+
+## 15.7 ТЕКУЩИЙ СТАТУС ПОСЛЕ ИСПРАВЛЕНИЯ
+
+- Repo: https://github.com/abu600x-create/NOVA-Launcher
+- Latest BAT commit: 52eee90874fa94fdaeda8fc605f1d708ccb14cb4
+- Workflow config still has paths-ignore for NOVA_CONTEXT_PROMPT.md.
+- A push changing CreateGitHubRepo.bat triggers a new Windows build. Check the newest Actions run after this commit; do not assume success until verified.
+- Last confirmed Windows executable before the BAT-only update: run 8, ID 47337038449, SUCCESS, artifact ID 15840274238. The BAT change does not alter Program.cs or compiled app code, but the next Actions run should still be checked.
+
+Последний пользовательский запрос: он прислал сообщение ошибки об отсутствии GitHub CLI. Следующее действие ассистента: сообщить, что BAT исправлен и теперь пробует установить gh автоматически. Дать прямую ссылку на новый BAT и обновлённый полный handoff-файл. Попросить запустить новый BAT; если winget начнёт установку, подтвердить её. Если появится новая ошибка — попросить прислать полный текст.
