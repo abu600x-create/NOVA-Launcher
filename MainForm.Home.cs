@@ -24,7 +24,7 @@ internal sealed partial class MainForm
         AddPageControl(grid, BuildShortcutCard("ПРОИЗВОДИТЕЛЬНОСТЬ", "Управляй безопасными настройками NOVA.",
             "ПЕРЕЙТИ К НАСТРОЙКАМ", ShowPerformance, Color.FromArgb(35, 83, 91)), 2, 6, 6);
         AddPageControl(grid, BuildNoticeCard(
-            "NOVA запускает Roblox штатным способом. Мы не патчим клиент, не внедряем DLL и не обещаем скрытый FPS unlock."), 3, 12);
+            "NOVA запускает официальный Roblox Player напрямую, минуя Windows URL-обработчики. Клиент не модифицируется."), 3, 12);
         ShowPage(page);
         RefreshInstallationStatus();
     }
@@ -62,7 +62,7 @@ internal sealed partial class MainForm
         var title = MakeLabel("Время играть.", 27, FontStyle.Bold, Color.White);
         title.Dock = DockStyle.Fill;
         var description = MakeLabel(
-            "Один клик — и NOVA передаст запуск установленному Roblox через официальный системный протокол.",
+            "Один клик — и NOVA напрямую откроет официальный Roblox Player, не вызывая сторонние обработчики.",
             9.2f, FontStyle.Regular, Color.FromArgb(221, 229, 250));
         description.Dock = DockStyle.Fill;
         description.Padding = new Padding(0, 3, 12, 3);

@@ -36,29 +36,7 @@ internal sealed partial class MainForm
         }
     }
 
-    private static string? FindRobloxExecutable()
-    {
-        try
-        {
-            string versions = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Roblox", "Versions");
-            if (!Directory.Exists(versions))
-                return null;
-
-            return Directory.GetDirectories(versions)
-                .Select(directory => Path.Combine(directory, "RobloxPlayerBeta.exe"))
-                .Where(File.Exists)
-                .Select(path => new FileInfo(path))
-                .OrderByDescending(file => file.LastWriteTimeUtc)
-                .Select(file => file.FullName)
-                .FirstOrDefault();
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static string? FindRobloxExecutable() => RobloxClientLauncher.FindInstalledExecutable();
 
     private void LaunchRoblox()
     {
@@ -73,13 +51,27 @@ internal sealed partial class MainForm
             return;
         }
 
+        string? executable = FindRobloxExecutable();
+        if (executable is null)
+        {
+            _launchFeedback.ForeColor = WarningColor;
+            _launchFeedback.Text = "Официальный Roblox Player не найден. Установи Roblox и нажми «ПРОВЕРИТЬ».";
+            _statusLabel.Text = "●  CLIENT NOT FOUND";
+            MessageBox.Show(
+                "NOVA не нашла официальный RobloxPlayerBeta.exe.\n\nУстанови Roblox с официальной страницы, затем вернись в NOVA и нажми «ПРОВЕРИТЬ».\n\nNOVA не будет передавать запуск сторонним программам через системные обработчики ссылок.",
+                "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
         try
         {
-            Process.Start(new ProcessStartInfo("roblox://") { UseShellExecute = true });
+            using Process process = Process.Start(RobloxClientLauncher.CreateStartInfo(executable))
+                ?? throw new InvalidOperationException("Windows не вернула процесс Roblox Player.");
+
             _launchPending = true;
-            _launchDeadlineUtc = DateTime.UtcNow.AddSeconds(25);
+            _launchDeadlineUtc = DateTime.UtcNow.AddSeconds(35);
             _launchFeedback.ForeColor = Color.FromArgb(221, 229, 250);
-            _launchFeedback.Text = "Запрос передан Windows. Проверяем, появился ли процесс Roblox...";
+            _launchFeedback.Text = "NOVA напрямую запускает официальный Roblox Player. Проверяем процесс...";
             _statusLabel.Text = "●  STARTING ROBLOX";
             _launchButton.Enabled = false;
             _launchTimer.Start();
@@ -87,10 +79,10 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             _launchFeedback.ForeColor = Color.FromArgb(255, 150, 164);
-            _launchFeedback.Text = "Не удалось открыть протокол roblox://. Используй кнопку сайта Roblox.";
+            _launchFeedback.Text = "Не удалось напрямую запустить RobloxPlayerBeta.exe.";
             _statusLabel.Text = "●  LAUNCH ERROR";
             MessageBox.Show(
-                $"Не удалось передать запуск Roblox.\n{ex.Message}",
+                $"NOVA не смогла запустить официальный Roblox Player напрямую.\n\nФайл: {executable}\n\n{ex.Message}",
                 "NOVA Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

@@ -19,6 +19,12 @@ internal static class Program
             return;
         }
 
+        if (args.Any(argument => string.Equals(argument, "--roblox-launch-self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.ExitCode = RobloxLaunchSelfTest.Run();
+            return;
+        }
+
         using var betaGate = new BetaGateForm();
         if (betaGate.ShowDialog() != DialogResult.OK)
             return;

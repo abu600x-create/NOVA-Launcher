@@ -35,6 +35,28 @@ jobs:
           if (!(Test-Path $report)) { throw 'UI layout self-test did not produce its report.' }
           Get-Content $report
 
+      - name: Run direct Roblox launch self-tests (no game process started)
+        shell: pwsh
+        run: |
+          dotnet run --project ./NovaRobloxLauncher.csproj --configuration Release --no-launch-profile -- --roblox-launch-self-test
+          if ($LASTEXITCODE -ne 0) {
+            $report = Join-Path $env:TEMP 'NOVA-Roblox-Launch-Test.txt'
+            if (Test-Path $report) { Get-Content $report }
+            exit $LASTEXITCODE
+          }
+          $report = Join-Path $env:TEMP 'NOVA-Roblox-Launch-Test.txt'
+          if (!(Test-Path $report)) { throw 'Direct Roblox launch self-test did not produce its report.' }
+          Get-Content $report
+
+      - name: Verify the launcher does not invoke Roblox URL protocol handlers
+        shell: pwsh
+        run: |
+          $matches = Get-ChildItem -Path . -Filter '*.cs' -Recurse | Select-String -Pattern 'roblox://' -SimpleMatch
+          if ($matches) {
+            $matches | ForEach-Object { Write-Host $_.ToString() }
+            throw 'Launcher source must not call roblox://. It must start RobloxPlayerBeta.exe directly.'
+          }
+
       - name: Publish single-file Windows executable
         shell: pwsh
         run: >-

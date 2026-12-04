@@ -65,7 +65,7 @@ internal sealed partial class MainForm : Form
         Font = new Font("Segoe UI", 8.5f),
         ForeColor = Color.FromArgb(194, 204, 225),
         BackColor = Color.Transparent,
-        Text = "NOVA готова. Запуск передаётся штатному приложению Roblox."
+        Text = "NOVA готова. Roblox Player будет запущен напрямую."
     };
     private readonly Button _launchButton;
     private readonly System.Windows.Forms.Timer _launchTimer = new() { Interval = 1000 };
