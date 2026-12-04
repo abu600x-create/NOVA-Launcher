@@ -5882,3 +5882,29 @@ Windows Actions run #17 (`47350172114`) успешно скомпилирова�
 - MainForm.Settings.cs: строка настройки с описанием и ComboBox.
 
 BetaGate width fix from section 20 is retained. UI self-test still shows forms and processes events before checking geometry. Next Actions run must confirm that MainForm no longer overflows; only then should publish run.
+
+# 22. УСПЕШНАЯ WINDOWS-СБОРКА NOVA LAUNCH CENTER 0.2.0 — 2026-12-04
+
+### GitHub Actions
+- Последний функциональный коммит: `5e0468df9cdee26401cd162c328f271d96fa55ee` (`Fix NOVA single-row table layout sizing`).
+- GitHub Actions run #19: `47351015183`.
+- Workflow `Build NOVA Launcher (Windows)`: conclusion `success`; job `publish` завершился `success`.
+- UI layout self-test: **28 passed, 0 failures**.
+- Проверены beta gate: 960×600, 1000×640, 1180×760; главное окно и страницы Home, Appearance, Performance, About на 960×650, 1024×700, 1280×800, 1600×900, 1920×1080; после остальных страниц проверен возврат на Home.
+- Артефакт ID: `15849108531`, имя `NOVA-Launcher-win-x64`, размер ZIP `51679219` bytes, digest `sha256:5685a898324241f6e3ed2ae4da90284dd992313816b22bfee2fdc51f143bf632`, artifact не expired.
+- Run URL: https://github.com/abu600x-create/NOVA-Launcher/actions/runs/47351015183
+
+### Проверка бинарника
+- Скачанный artifact содержит `NOVA Launcher.exe`, размер `51679071` bytes.
+- SHA-256 EXE: `225e2675e05ce749834cf4e5124eee8320bd0cf2f3fc62d2279aa90c46941177`.
+- `file` распознал бинарник как `PE32+ executable for MS Windows 6.00 (GUI), x86-64`, 9 sections; заголовок `MZ`.
+- Artifact ZIP integrity test `zipfile.testzip()` вернул `None`.
+
+### Финальный пакет
+- Полный пакет 0.2.0: `/mnt/data/NOVA-Launcher-0.2.0-Complete.zip`.
+- Пакет должен включать исходники, workflow, README, `.gitignore`, оба BAT-скрипта, этот handoff prompt, `BUILD-REPORT.txt` и `publish/NOVA Launcher.exe` из run #19.
+- EXE в пакете должен совпадать с standalone EXE по SHA-256 выше.
+- Успешный UI layout self-test — автоматический Windows Forms bounds smoke-test; это не screenshot-тест на разных DPI и не ручной интерактивный runtime-тест на ПК пользователя. Roblox запуск вручную здесь не проверялся.
+
+### Технический scope и авторство
+NOVA Launcher 0.2.0 — самостоятельная реализация: свой NOVA Launch Center, собственная WinForms-разметка и компоненты. Код, дизайн, ресурсы и loader Voidstrap не копировались. Запуск Roblox передаётся стандартному `roblox://`; нет DLL injection, client patching, memory writes, anti-cheat bypass или обещания FPS unlock. BETA остаётся локальным демонстрационным ключом, не серверной лицензией.
